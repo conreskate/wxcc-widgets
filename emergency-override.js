@@ -19,6 +19,18 @@ class EmergencyOverride extends HTMLElement {
 
         this.languages = ["EN", "SP", "KR"];
         this.maxLength = 256;
+
+        // Global variable name mapping.
+
+        this.variableNames = {
+
+            EN: "gStr_OverrideMessage_ENG",
+
+            SP: "gStr_OverrideMessage_SPN",
+
+            KR: "gStr_OverrideMessage_KOR"
+
+        };
     }
 
     // ==================================================
@@ -301,7 +313,7 @@ class EmergencyOverride extends HTMLElement {
                         Manage the multilingual emergency
                         announcements used by the voice flow.
                         Each message may contain a maximum
-                        of 256 characters.
+                        of ${this.maxLength} characters.
                     </div>
 
                     <div class="panel">
@@ -317,7 +329,7 @@ class EmergencyOverride extends HTMLElement {
                             <textarea
                                 id="messageEN"
                                 lang="en"
-                                maxlength="256"
+                                maxlength="${this.maxLength}"
                                 placeholder="Enter English override message..."
                                 aria-describedby="counterEN statusEN"
                                 disabled
@@ -326,14 +338,14 @@ class EmergencyOverride extends HTMLElement {
                             <div class="field-details">
 
                                 <span class="variable-name">
-                                    gStr_OverrideMessage_EN
+                                    ${this.variableNames.EN}
                                 </span>
 
                                 <span
                                     id="counterEN"
                                     class="counter"
                                 >
-                                    0 / 256
+                                    0 / ${this.maxLength}
                                 </span>
 
                             </div>
@@ -357,7 +369,7 @@ class EmergencyOverride extends HTMLElement {
                             <textarea
                                 id="messageSP"
                                 lang="es"
-                                maxlength="256"
+                                maxlength="${this.maxLength}"
                                 placeholder="Enter Spanish override message..."
                                 aria-describedby="counterSP statusSP"
                                 disabled
@@ -366,14 +378,14 @@ class EmergencyOverride extends HTMLElement {
                             <div class="field-details">
 
                                 <span class="variable-name">
-                                    gStr_OverrideMessage_SP
+                                    ${this.variableNames.SP}
                                 </span>
 
                                 <span
                                     id="counterSP"
                                     class="counter"
                                 >
-                                    0 / 256
+                                    0 / ${this.maxLength}
                                 </span>
 
                             </div>
@@ -397,7 +409,7 @@ class EmergencyOverride extends HTMLElement {
                             <textarea
                                 id="messageKR"
                                 lang="ko"
-                                maxlength="256"
+                                maxlength="${this.maxLength}"
                                 placeholder="Enter Korean override message..."
                                 aria-describedby="counterKR statusKR"
                                 disabled
@@ -406,14 +418,14 @@ class EmergencyOverride extends HTMLElement {
                             <div class="field-details">
 
                                 <span class="variable-name">
-                                    gStr_OverrideMessage_KR
+                                    ${this.variableNames.KR}
                                 </span>
 
                                 <span
                                     id="counterKR"
                                     class="counter"
                                 >
-                                    0 / 256
+                                    0 / ${this.maxLength}
                                 </span>
 
                             </div>
@@ -612,7 +624,7 @@ class EmergencyOverride extends HTMLElement {
 
     getExpectedName(language) {
 
-        return `gStr_OverrideMessage_${language}`;
+        return this.variableNames[language];
 
     }
 
@@ -855,7 +867,8 @@ class EmergencyOverride extends HTMLElement {
         ) {
 
             throw new Error(
-                "Global variable configuration mismatch."
+                "Global variable configuration mismatch. " +
+                `Expected: ${this.getExpectedName(language)}`
             );
 
         }
@@ -1607,4 +1620,3 @@ if (!customElements.get("emergency-override")) {
 
     );
 }
-
