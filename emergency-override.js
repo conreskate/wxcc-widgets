@@ -850,28 +850,60 @@ class EmergencyOverride extends HTMLElement {
 
         const variable = await response.json();
 
+// Diagnostic logging.
+console.log(
+    `[Emergency Override] Validation ${language}`,
+    {
+        expectedName: this.getExpectedName(language),
+        actualName: variable.name,
+
+        expectedId: config.variableIds[language],
+        actualId: variable.id,
+
+        expectedOrgId: config.orgId,
+        actualOrgId: variable.organizationId,
+
+        variableType: variable.variableType,
+        version: variable.version,
+
+        responseKeys: Object.keys(variable)
+    }
+);
+        
         // Verify that the configured UUID points to
         // the intended global variable.
 
-        if (
+        // Validate global variable name.
 
-            variable.name !==
-                this.getExpectedName(language) ||
+if (variable.name !== this.getExpectedName(language)) {
 
-            variable.id !==
-                config.variableIds[language] ||
+    throw new Error(
+        "Variable name mismatch. " +
+        `Expected: ${this.getExpectedName(language)}. ` +
+        `Received: ${variable.name}`
+    );
 
-            variable.organizationId !==
-                config.orgId
+}
 
-        ) {
+// Validate global variable ID.
 
-            throw new Error(
-                "Global variable configuration mismatch. " +
-                `Expected: ${this.getExpectedName(language)}`
-            );
+if (variable.id !== config.variableIds[language]) {
 
-        }
+    throw new Error(
+        "Global variable ID mismatch."
+    );
+
+}
+
+// Validate organization ID.
+
+if (variable.organizationId !== config.orgId) {
+
+    throw new Error(
+        "Organization ID mismatch."
+    );
+
+}
 
         // Verify the variable is a STRING.
 
