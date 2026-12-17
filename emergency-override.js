@@ -1,4 +1,3 @@
-
 class EmergencyOverride extends HTMLElement {
 
     static get observedAttributes() {
@@ -46,10 +45,8 @@ class EmergencyOverride extends HTMLElement {
     connectedCallback() {
 
         if (!this.initialized) {
-
             this.render();
             this.initialized = true;
-
         }
 
         this.updateTheme();
@@ -62,9 +59,7 @@ class EmergencyOverride extends HTMLElement {
     attributeChangedCallback(name, oldValue, newValue) {
 
         if (name === "dark-mode") {
-
             this.updateTheme();
-
         }
     }
 
@@ -351,7 +346,6 @@ class EmergencyOverride extends HTMLElement {
                     h1 {
                         font-size: 22px;
                     }
-
                 }
 
             </style>
@@ -417,12 +411,10 @@ class EmergencyOverride extends HTMLElement {
                 .addEventListener("input", () => {
 
                     this.updateCounter(language);
-
                     this.setStatus(language, "");
                     this.setOverallStatus("");
 
                 });
-
         }
 
         // Refresh button.
@@ -498,12 +490,10 @@ class EmergencyOverride extends HTMLElement {
         };
 
         const values = [
-
             accessToken,
             orgId,
             dataCenter,
             ...Object.values(variableIds)
-
         ];
 
         // Validate configuration attributes.
@@ -515,11 +505,9 @@ class EmergencyOverride extends HTMLElement {
                 value.startsWith("$STORE")
             )
         ) {
-
             throw new Error(
                 "Widget configuration incomplete."
             );
-
         }
 
         // Ensure each language has a unique variable ID.
@@ -529,37 +517,30 @@ class EmergencyOverride extends HTMLElement {
                 Object.values(variableIds)
             ).size !== 3
         ) {
-
             throw new Error(
                 "Each language must have a unique variable ID."
             );
-
         }
 
         // Prevent unexpected API host construction.
 
         if (!/^[a-z]{2}\d{1,2}$/.test(dataCenter)) {
-
             throw new Error(
                 "Invalid data center configuration."
             );
-
         }
 
         return {
-
             accessToken,
             orgId,
             dataCenter,
             variableIds
-
         };
     }
 
     getExpectedName(language) {
 
         return this.variableNames[language];
-
     }
 
     getVariableUrl(config, language) {
@@ -582,13 +563,9 @@ class EmergencyOverride extends HTMLElement {
     getHeaders(accessToken) {
 
         return {
-
             "Authorization": `Bearer ${accessToken}`,
-
             "Content-Type": "application/json",
-
             "Accept": "application/json"
-
         };
     }
 
@@ -629,7 +606,6 @@ class EmergencyOverride extends HTMLElement {
 
             default:
                 return `API error (${status}).`;
-
         }
     }
 
@@ -645,7 +621,6 @@ class EmergencyOverride extends HTMLElement {
             );
 
         status.textContent = message;
-
         status.className = "status " + type;
     }
 
@@ -702,7 +677,6 @@ class EmergencyOverride extends HTMLElement {
             root.getElementById(
                 `message${language}`
             ).disabled = busy || !this.loaded;
-
         }
     }
 
@@ -757,19 +731,14 @@ class EmergencyOverride extends HTMLElement {
         });
 
         console.log(
-
             `[Emergency Override] GET ${language}:`,
-
             response.status
-
         );
 
         if (!response.ok) {
-
             throw new Error(
                 this.getApiError(response.status)
             );
-
         }
 
         const variable = await response.json();
@@ -781,11 +750,9 @@ class EmergencyOverride extends HTMLElement {
             typeof variable !== "object" ||
             Array.isArray(variable)
         ) {
-
             throw new Error(
                 "Unexpected global variable response."
             );
-
         }
 
         // Diagnostic logging.
@@ -829,17 +796,11 @@ class EmergencyOverride extends HTMLElement {
             variable.name !==
             this.getExpectedName(language)
         ) {
-
             throw new Error(
-
                 "Variable name mismatch. " +
-
                 `Expected: ${this.getExpectedName(language)}. ` +
-
                 `Received: ${variable.name}`
-
             );
-
         }
 
         // Validate global variable ID.
@@ -848,42 +809,32 @@ class EmergencyOverride extends HTMLElement {
             variable.id !==
             config.variableIds[language]
         ) {
-
             throw new Error(
                 "Global variable ID mismatch."
             );
-
         }
 
-        // The GET API does not currently return
-        // organizationId.
-        //
-        // Validate it only if it is present.
+        // Validate organization ID only if returned by Cisco.
 
-// Validate organization ID only if returned by Cisco.
+        if (
+            typeof variable.organizationId === "string" &&
+            variable.organizationId.trim() !== ""
+        ) {
 
-if (
-    typeof variable.organizationId === "string" &&
-    variable.organizationId.trim() !== ""
-) {
+            if (variable.organizationId !== config.orgId) {
+                throw new Error(
+                    "Organization ID mismatch."
+                );
+            }
 
-    if (variable.organizationId !== config.orgId) {
+        } else {
 
-        throw new Error(
-            "Organization ID mismatch."
-        );
-
-    }
-
-} else {
-
-    console.log(
-        `[Emergency Override] ${language}: ` +
-        "Organization ID not returned by API. " +
-        "Skipping response organization ID validation."
-    );
-
-}
+            console.log(
+                `[Emergency Override] ${language}: ` +
+                "Organization ID not returned by API. " +
+                "Skipping response organization ID validation."
+            );
+        }
 
         // The GET API returns "String" instead of
         // "STRING". Perform case-insensitive validation.
@@ -892,15 +843,10 @@ if (
             String(variable.variableType).toUpperCase()
             !== "STRING"
         ) {
-
             throw new Error(
-
                 "Expected a STRING global variable. " +
-
                 `Received: ${variable.variableType}`
-
             );
-
         }
 
         // Verify defaultValue exists.
@@ -911,11 +857,9 @@ if (
                 "defaultValue"
             )
         ) {
-
             throw new Error(
                 "Global variable defaultValue missing."
             );
-
         }
 
         // Verify defaultValue is a string or null.
@@ -924,28 +868,21 @@ if (
             variable.defaultValue !== null &&
             typeof variable.defaultValue !== "string"
         ) {
-
             throw new Error(
                 "Unexpected global variable value type."
             );
-
         }
 
         // The GET API does not currently return version.
         // Do not require it during retrieval.
 
         console.log(
-
             `[Emergency Override] Validation ${language}: PASSED`
-
         );
 
         console.log(
-
             `[Emergency Override] Response keys ${language}:`,
-
             Object.keys(variable).join(", ")
-
         );
 
         return variable;
@@ -989,7 +926,6 @@ if (
             ).value = "";
 
             this.updateCounter(language);
-
         }
 
         try {
@@ -1008,7 +944,6 @@ if (
                     )
 
                 )
-
             );
 
             let successful = 0;
@@ -1032,13 +967,9 @@ if (
                     this.updateCounter(language);
 
                     this.setStatus(
-
                         language,
-
                         "Current message loaded.",
-
                         "success"
-
                     );
 
                     successful++;
@@ -1046,18 +977,12 @@ if (
                 } else {
 
                     this.setStatus(
-
                         language,
-
                         result.reason.message ||
                             "Unable to retrieve message.",
-
                         "error"
-
                     );
-
                 }
-
             });
 
             this.loaded =
@@ -1066,43 +991,30 @@ if (
             if (this.loaded) {
 
                 this.setOverallStatus(
-
                     "All current messages loaded.",
-
                     "success"
-
                 );
 
             } else {
 
                 this.setOverallStatus(
-
                     "Unable to load all three messages. " +
                     "Refresh before attempting an update.",
-
                     "error"
-
                 );
-
             }
 
         } catch (error) {
 
             console.error(
-
                 "[Emergency Override]",
-
                 error.message
-
             );
 
             this.setOverallStatus(
-
                 error.message ||
                     "Unable to retrieve override messages.",
-
                 "error"
-
             );
 
         } finally {
@@ -1114,7 +1026,6 @@ if (
             ).textContent = "Refresh";
 
             this.setBusy(false);
-
         }
     }
 
@@ -1122,51 +1033,38 @@ if (
     // BUILD PUT PAYLOAD
     // ==================================================
 
-buildPayload(config, variable, message) {
+    buildPayload(config, variable, message) {
 
-    // Preserve existing global variable configuration.
-    // Only modify defaultValue.
+        // Preserve existing global variable configuration.
+        // Only modify defaultValue.
+        //
+        // organizationId is obtained from Desktop Layout.
+        // createdTime and lastUpdatedTime are excluded.
+        // version is not returned by the GET API.
 
-    const payload = {
-        organizationId: config.orgId,
-        id: variable.id,
-        name: variable.name,
-        active: variable.active,
-        agentEditable: variable.agentEditable,
-        variableType: variable.variableType,
-        defaultValue: message,
-        reportable: variable.reportable,
-        agentViewable: variable.agentViewable,
-        sensitive: variable.sensitive
-    };
+        const payload = {
 
-    return payload;
-}
+            organizationId: config.orgId,
 
-        // Include version only if returned by the API.
-        // Do not invent or hardcode a version number.
+            id: variable.id,
 
-        if (
-            variable.version !== undefined &&
-            variable.version !== null
-        ) {
+            name: variable.name,
 
-            payload.version = variable.version;
+            active: variable.active,
 
-        }
+            agentEditable: variable.agentEditable,
 
-        // Remove undefined properties.
-        // Preserve false, zero, empty strings and null.
+            variableType: variable.variableType,
 
-        for (const key of Object.keys(payload)) {
+            defaultValue: message,
 
-            if (payload[key] === undefined) {
+            reportable: variable.reportable,
 
-                delete payload[key];
+            agentViewable: variable.agentViewable,
 
-            }
+            sensitive: variable.sensitive
 
-        }
+        };
 
         return payload;
     }
@@ -1186,40 +1084,27 @@ buildPayload(config, variable, message) {
             this.getVariableUrl(config, language);
 
         const payload = this.buildPayload(
-
             config,
-
             variable,
-
             message
-
         );
 
         console.log(
-
             `[Emergency Override] PUT ${language}`
-
         );
 
         // Diagnostic logging.
         // Log payload keys, but not message content.
 
         console.log(
-
             `[Emergency Override] PUT payload ${language}`,
-
             {
                 name: payload.name,
-
                 variableType: payload.variableType,
-
                 version: payload.version,
-
                 messageLength: message.length,
-
                 payloadKeys: Object.keys(payload)
             }
-
         );
 
         const response = await fetch(url, {
@@ -1237,11 +1122,8 @@ buildPayload(config, variable, message) {
         });
 
         console.log(
-
             `[Emergency Override] PUT ${language}:`,
-
             response.status
-
         );
 
         if (!response.ok) {
@@ -1266,26 +1148,20 @@ buildPayload(config, variable, message) {
                         /^[A-Za-z0-9_.-]{1,80}$/.test(candidate)
                     )
                 ) {
-
                     errorCode = candidate;
-
                 }
 
             } catch (error) {
 
                 // The response may not contain JSON.
-
             }
 
             console.error(
-
                 `[Emergency Override] PUT ${language} failed`,
-
                 {
                     status: response.status,
                     errorCode: errorCode
                 }
-
             );
 
             throw new Error(
@@ -1297,9 +1173,7 @@ buildPayload(config, variable, message) {
                         ? ` Error code: ${errorCode}`
                         : ""
                 )
-
             );
-
         }
 
         // Retrieve the global variable again to verify
@@ -1310,41 +1184,28 @@ buildPayload(config, variable, message) {
         try {
 
             verified = await this.getVariable(
-
                 config,
-
                 language
-
             );
 
         } catch (error) {
 
             throw new Error(
-
                 "Update accepted, but verification failed: " +
-
                 error.message
-
             );
-
         }
 
         if (verified.defaultValue !== message) {
 
             throw new Error(
-
                 "Update submitted, but stored value " +
-
                 "could not be verified."
-
             );
-
         }
 
         console.log(
-
             `[Emergency Override] PUT ${language}: VERIFIED`
-
         );
 
         return verified;
@@ -1356,39 +1217,39 @@ buildPayload(config, variable, message) {
 
     hasConfigurationChanged(original, current) {
 
-    if (!original || !current) {
-        return true;
+        if (!original || !current) {
+            return true;
+        }
+
+        // Check whether the global variable has been
+        // modified since it was originally retrieved.
+
+        if (
+            original.lastUpdatedTime !==
+            current.lastUpdatedTime
+        ) {
+            return true;
+        }
+
+        // Additional configuration validation.
+
+        const properties = [
+            "id",
+            "name",
+            "active",
+            "agentEditable",
+            "variableType",
+            "defaultValue",
+            "reportable",
+            "agentViewable",
+            "sensitive"
+        ];
+
+        return properties.some(
+            property =>
+                original[property] !== current[property]
+        );
     }
-
-    // Check whether the global variable has been
-    // modified since it was originally retrieved.
-
-    if (
-        original.lastUpdatedTime !==
-        current.lastUpdatedTime
-    ) {
-        return true;
-    }
-
-    // Additional configuration validation.
-
-    const properties = [
-        "id",
-        "name",
-        "active",
-        "agentEditable",
-        "variableType",
-        "defaultValue",
-        "reportable",
-        "agentViewable",
-        "sensitive"
-    ];
-
-    return properties.some(
-        property =>
-            original[property] !== current[property]
-    );
-}
 
     // ==================================================
     // UPDATE OVERRIDE MESSAGES
@@ -1397,13 +1258,9 @@ buildPayload(config, variable, message) {
     async updateMessages() {
 
         if (
-
             this.isSubmitting ||
-
             this.isLoading ||
-
             !this.loaded
-
         ) {
             return;
         }
@@ -1418,7 +1275,6 @@ buildPayload(config, variable, message) {
                 this.shadowRoot.getElementById(
                     `message${language}`
                 ).value;
-
         }
 
         // Require a non-blank message for every language.
@@ -1435,7 +1291,6 @@ buildPayload(config, variable, message) {
             this.setOverallStatus(
 
                 "Enter an override message for all " +
-
                 "three languages. Missing: " +
 
                 blankMessages.map(
@@ -1443,11 +1298,9 @@ buildPayload(config, variable, message) {
                 ).join(", "),
 
                 "error"
-
             );
 
             return;
-
         }
 
         // Validate maximum global variable length.
@@ -1465,7 +1318,6 @@ buildPayload(config, variable, message) {
             this.setOverallStatus(
 
                 "The following messages exceed " +
-
                 `${this.maxLength} characters: ` +
 
                 invalidLengths.map(
@@ -1473,11 +1325,9 @@ buildPayload(config, variable, message) {
                 ).join(", "),
 
                 "error"
-
             );
 
             return;
-
         }
 
         // Check whether any messages have changed.
@@ -1485,15 +1335,11 @@ buildPayload(config, variable, message) {
         if (!this.hasUnsavedChanges()) {
 
             this.setOverallStatus(
-
                 "No changes detected.",
-
                 "info"
-
             );
 
             return;
-
         }
 
         // Confirm before updating the global variables.
@@ -1501,13 +1347,10 @@ buildPayload(config, variable, message) {
         const confirmed = window.confirm(
 
             "Are you sure you want to update the " +
-
             "emergency override messages?\n\n" +
 
             "These changes will update the associated " +
-
             "Webex Contact Center global variables."
-
         );
 
         if (!confirmed) {
@@ -1532,7 +1375,6 @@ buildPayload(config, variable, message) {
         for (const language of this.languages) {
 
             this.setStatus(language, "");
-
         }
 
         try {
@@ -1547,15 +1389,11 @@ buildPayload(config, variable, message) {
                 this.languages.map(language =>
 
                     this.getVariable(
-
                         config,
-
                         language
-
                     )
 
                 )
-
             );
 
             // Detect configuration changes made by another
@@ -1572,7 +1410,6 @@ buildPayload(config, variable, message) {
                             currentVariables[index]
 
                         );
-
                     }
                 );
 
@@ -1589,9 +1426,7 @@ buildPayload(config, variable, message) {
                     ).join(", ") +
 
                     ". Refresh before updating."
-
                 );
-
             }
 
             this.setOverallStatus(
@@ -1610,28 +1445,19 @@ buildPayload(config, variable, message) {
                             currentVariables[index];
 
                         if (
-
                             variable.defaultValue ===
                                 messages[language]
-
                         ) {
 
                             return {
-
                                 variable,
-
                                 unchanged: true
-
                             };
-
                         }
 
                         this.setStatus(
-
                             language,
-
                             "Updating message..."
-
                         );
 
                         const updated =
@@ -1648,16 +1474,11 @@ buildPayload(config, variable, message) {
                             );
 
                         return {
-
                             variable: updated,
-
                             unchanged: false
-
                         };
-
                     }
                 )
-
             );
 
             let successful = 0;
@@ -1679,13 +1500,9 @@ buildPayload(config, variable, message) {
                         unchangedCount++;
 
                         this.setStatus(
-
                             language,
-
                             "Message unchanged.",
-
                             "success"
-
                         );
 
                     } else {
@@ -1693,15 +1510,10 @@ buildPayload(config, variable, message) {
                         updatedCount++;
 
                         this.setStatus(
-
                             language,
-
                             "Message updated successfully.",
-
                             "success"
-
                         );
-
                     }
 
                     successful++;
@@ -1709,18 +1521,12 @@ buildPayload(config, variable, message) {
                 } else {
 
                     this.setStatus(
-
                         language,
-
                         result.reason.message ||
                             "Unable to update message.",
-
                         "error"
-
                     );
-
                 }
-
             });
 
             // Display overall transaction status.
@@ -1738,7 +1544,6 @@ buildPayload(config, variable, message) {
                     `${unchangedCount} unchanged.`,
 
                     "success"
-
                 );
 
                 console.log(
@@ -1766,7 +1571,6 @@ buildPayload(config, variable, message) {
                     "Refresh to check the stored values.",
 
                     "error"
-
                 );
 
                 console.warn(
@@ -1776,26 +1580,19 @@ buildPayload(config, variable, message) {
                     `${successful} of 3 verified`
 
                 );
-
             }
 
         } catch (error) {
 
             console.error(
-
                 "[Emergency Override]",
-
                 error.message
-
             );
 
             this.setOverallStatus(
-
                 error.message ||
                     "Unable to update override messages.",
-
                 "error"
-
             );
 
         } finally {
@@ -1806,7 +1603,6 @@ buildPayload(config, variable, message) {
                 "Update Override Messages";
 
             this.setBusy(false);
-
         }
     }
 }
@@ -1818,16 +1614,11 @@ buildPayload(config, variable, message) {
 if (!customElements.get("emergency-override")) {
 
     customElements.define(
-
         "emergency-override",
-
         EmergencyOverride
-
     );
 
     console.log(
-
         "[Emergency Override] Component registered"
-
     );
 }
