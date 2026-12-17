@@ -860,16 +860,30 @@ class EmergencyOverride extends HTMLElement {
         //
         // Validate it only if it is present.
 
-        if (
-            variable.organizationId != null &&
-            variable.organizationId !== config.orgId
-        ) {
+// Validate organization ID only if returned by Cisco.
 
-            throw new Error(
-                "Organization ID mismatch."
-            );
+if (
+    typeof variable.organizationId === "string" &&
+    variable.organizationId.trim() !== ""
+) {
 
-        }
+    if (variable.organizationId !== config.orgId) {
+
+        throw new Error(
+            "Organization ID mismatch."
+        );
+
+    }
+
+} else {
+
+    console.log(
+        `[Emergency Override] ${language}: ` +
+        "Organization ID not returned by API. " +
+        "Skipping response organization ID validation."
+    );
+
+}
 
         // The GET API returns "String" instead of
         // "STRING". Perform case-insensitive validation.
