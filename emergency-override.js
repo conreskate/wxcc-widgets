@@ -1122,43 +1122,26 @@ if (
     // BUILD PUT PAYLOAD
     // ==================================================
 
-    buildPayload(config, variable, message) {
+buildPayload(config, variable, message) {
 
-        // Use organizationId from the Desktop Layout
-        // because it is not returned by the GET API.
-        //
-        // Preserve all existing configuration values
-        // returned by the GET request.
+    // Preserve existing global variable configuration.
+    // Only modify defaultValue.
 
-        const payload = {
+    const payload = {
+        organizationId: config.orgId,
+        id: variable.id,
+        name: variable.name,
+        active: variable.active,
+        agentEditable: variable.agentEditable,
+        variableType: variable.variableType,
+        defaultValue: message,
+        reportable: variable.reportable,
+        agentViewable: variable.agentViewable,
+        sensitive: variable.sensitive
+    };
 
-            organizationId: config.orgId,
-
-            id: variable.id,
-
-            name: variable.name,
-
-            description: variable.description,
-
-            active: variable.active,
-
-            agentEditable: variable.agentEditable,
-
-            variableType: variable.variableType,
-
-            defaultValue: message,
-
-            reportable: variable.reportable,
-
-            agentViewable: variable.agentViewable,
-
-            sensitive: variable.sensitive,
-
-            desktopLabel: variable.desktopLabel,
-
-            systemDefault: variable.systemDefault
-
-        };
+    return payload;
+}
 
         // Include version only if returned by the API.
         // Do not invent or hardcode a version number.
@@ -1373,51 +1356,39 @@ if (
 
     hasConfigurationChanged(original, current) {
 
-        if (!original || !current) {
-
-            return true;
-
-        }
-
-        // Compare version when available.
-
-        if (
-            original.version != null &&
-            current.version != null &&
-            original.version !== current.version
-        ) {
-
-            return true;
-
-        }
-
-        // Because version is not returned by the GET API,
-        // compare the configuration properties directly.
-
-        const properties = [
-
-            "id",
-            "name",
-            "description",
-            "active",
-            "agentEditable",
-            "variableType",
-            "defaultValue",
-            "reportable",
-            "agentViewable",
-            "sensitive",
-            "desktopLabel",
-            "systemDefault"
-
-        ];
-
-        return properties.some(
-
-            property =>
-                original[property] !== current[property]
-
-        );
+    if (!original || !current) {
+        return true;
     }
+
+    // Check whether the global variable has been
+    // modified since it was originally retrieved.
+
+    if (
+        original.lastUpdatedTime !==
+        current.lastUpdatedTime
+    ) {
+        return true;
+    }
+
+    // Additional configuration validation.
+
+    const properties = [
+        "id",
+        "name",
+        "active",
+        "agentEditable",
+        "variableType",
+        "defaultValue",
+        "reportable",
+        "agentViewable",
+        "sensitive"
+    ];
+
+    return properties.some(
+        property =>
+            original[property] !== current[property]
+    );
+}
 
     // ==================================================
     // UPDATE OVERRIDE MESSAGES
