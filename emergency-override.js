@@ -20,16 +20,22 @@ class EmergencyOverride extends HTMLElement {
         this.languages = ["EN", "SP", "KR"];
         this.maxLength = 256;
 
-        // Global variable name mapping.
-
         this.variableNames = {
-
             EN: "gStr_OverrideMessage_ENG",
-
             SP: "gStr_OverrideMessage_SPN",
-
             KR: "gStr_OverrideMessage_KOR"
+        };
 
+        this.languageLabels = {
+            EN: "English",
+            SP: "Spanish",
+            KR: "Korean"
+        };
+
+        this.languageCodes = {
+            EN: "en",
+            SP: "es",
+            KR: "ko"
         };
     }
 
@@ -100,6 +106,53 @@ class EmergencyOverride extends HTMLElement {
             "--widget-error",
             darkMode ? "#ff9999" : "#D93636"
         );
+    }
+
+    // ==================================================
+    // LANGUAGE FIELD RENDERING
+    // ==================================================
+
+    renderLanguageField(language) {
+
+        return `
+            <div class="field">
+
+                <label for="message${language}">
+                    ${this.languageLabels[language]}
+                </label>
+
+                <textarea
+                    id="message${language}"
+                    lang="${this.languageCodes[language]}"
+                    maxlength="${this.maxLength}"
+                    placeholder="Enter ${this.languageLabels[language]} override message..."
+                    aria-describedby="counter${language} status${language}"
+                    disabled
+                ></textarea>
+
+                <div class="field-details">
+
+                    <span class="variable-name">
+                        ${this.variableNames[language]}
+                    </span>
+
+                    <span
+                        id="counter${language}"
+                        class="counter"
+                    >
+                        0 / ${this.maxLength}
+                    </span>
+
+                </div>
+
+                <div
+                    id="status${language}"
+                    class="status"
+                    role="status"
+                ></div>
+
+            </div>
+        `;
     }
 
     // ==================================================
@@ -318,127 +371,10 @@ class EmergencyOverride extends HTMLElement {
 
                     <div class="panel">
 
-                        <!-- ENGLISH -->
-
-                        <div class="field">
-
-                            <label for="messageEN">
-                                English
-                            </label>
-
-                            <textarea
-                                id="messageEN"
-                                lang="en"
-                                maxlength="${this.maxLength}"
-                                placeholder="Enter English override message..."
-                                aria-describedby="counterEN statusEN"
-                                disabled
-                            ></textarea>
-
-                            <div class="field-details">
-
-                                <span class="variable-name">
-                                    ${this.variableNames.EN}
-                                </span>
-
-                                <span
-                                    id="counterEN"
-                                    class="counter"
-                                >
-                                    0 / ${this.maxLength}
-                                </span>
-
-                            </div>
-
-                            <div
-                                id="statusEN"
-                                class="status"
-                                role="status"
-                            ></div>
-
-                        </div>
-
-                        <!-- SPANISH -->
-
-                        <div class="field">
-
-                            <label for="messageSP">
-                                Spanish
-                            </label>
-
-                            <textarea
-                                id="messageSP"
-                                lang="es"
-                                maxlength="${this.maxLength}"
-                                placeholder="Enter Spanish override message..."
-                                aria-describedby="counterSP statusSP"
-                                disabled
-                            ></textarea>
-
-                            <div class="field-details">
-
-                                <span class="variable-name">
-                                    ${this.variableNames.SP}
-                                </span>
-
-                                <span
-                                    id="counterSP"
-                                    class="counter"
-                                >
-                                    0 / ${this.maxLength}
-                                </span>
-
-                            </div>
-
-                            <div
-                                id="statusSP"
-                                class="status"
-                                role="status"
-                            ></div>
-
-                        </div>
-
-                        <!-- KOREAN -->
-
-                        <div class="field">
-
-                            <label for="messageKR">
-                                Korean
-                            </label>
-
-                            <textarea
-                                id="messageKR"
-                                lang="ko"
-                                maxlength="${this.maxLength}"
-                                placeholder="Enter Korean override message..."
-                                aria-describedby="counterKR statusKR"
-                                disabled
-                            ></textarea>
-
-                            <div class="field-details">
-
-                                <span class="variable-name">
-                                    ${this.variableNames.KR}
-                                </span>
-
-                                <span
-                                    id="counterKR"
-                                    class="counter"
-                                >
-                                    0 / ${this.maxLength}
-                                </span>
-
-                            </div>
-
-                            <div
-                                id="statusKR"
-                                class="status"
-                                role="status"
-                            ></div>
-
-                        </div>
-
-                        <!-- OVERALL STATUS -->
+                        ${this.languages.map(
+                            language =>
+                                this.renderLanguageField(language)
+                        ).join("")}
 
                         <div
                             id="overallStatus"
@@ -446,8 +382,6 @@ class EmergencyOverride extends HTMLElement {
                             role="status"
                             aria-live="polite"
                         ></div>
-
-                        <!-- BUTTONS -->
 
                         <div class="footer">
 
@@ -667,43 +601,33 @@ class EmergencyOverride extends HTMLElement {
         switch (status) {
 
             case 400:
-
                 return "Invalid request (400).";
 
             case 401:
-
                 return "Authentication failed (401).";
 
             case 403:
-
                 return "Permission denied (403).";
 
             case 404:
-
                 return "Global variable not found (404).";
 
             case 409:
-
                 return "Configuration conflict (409).";
 
             case 412:
-
                 return "Configuration has changed (412).";
 
             case 429:
-
                 return "Too many requests (429).";
 
             case 500:
-
                 return "Internal server error (500).";
 
             case 503:
-
                 return "Service unavailable (503).";
 
             default:
-
                 return `API error (${status}).`;
 
         }
@@ -850,83 +774,165 @@ class EmergencyOverride extends HTMLElement {
 
         const variable = await response.json();
 
-// Diagnostic logging.
-console.log(
-    `[Emergency Override] Validation ${language}`,
-    {
-        expectedName: this.getExpectedName(language),
-        actualName: variable.name,
-
-        expectedId: config.variableIds[language],
-        actualId: variable.id,
-
-        expectedOrgId: config.orgId,
-        actualOrgId: variable.organizationId,
-
-        variableType: variable.variableType,
-        version: variable.version,
-
-        responseKeys: Object.keys(variable)
-    }
-);
-        
-        // Verify that the configured UUID points to
-        // the intended global variable.
-
-        // Validate global variable name.
-
-if (variable.name !== this.getExpectedName(language)) {
-
-    throw new Error(
-        "Variable name mismatch. " +
-        `Expected: ${this.getExpectedName(language)}. ` +
-        `Received: ${variable.name}`
-    );
-
-}
-
-// Validate global variable ID.
-
-if (variable.id !== config.variableIds[language]) {
-
-    throw new Error(
-        "Global variable ID mismatch."
-    );
-
-}
-
-// Validate organization ID.
-
-if (variable.organizationId !== config.orgId) {
-
-    throw new Error(
-        "Organization ID mismatch."
-    );
-
-}
-
-        // Verify the variable is a STRING.
-
-        if (variable.variableType !== "STRING") {
-
-            throw new Error(
-                "Expected a STRING global variable."
-            );
-
-        }
-
-        // Verify that the version is present.
+        // Ensure the response is a JSON object.
 
         if (
-            variable.version === undefined ||
-            variable.version === null
+            !variable ||
+            typeof variable !== "object" ||
+            Array.isArray(variable)
         ) {
 
             throw new Error(
-                "Global variable version missing."
+                "Unexpected global variable response."
             );
 
         }
+
+        // Diagnostic logging.
+        // Do not log the access token or message content.
+
+        console.log(
+            `[Emergency Override] Validation ${language}`,
+            {
+                expectedName:
+                    this.getExpectedName(language),
+
+                actualName:
+                    variable.name,
+
+                expectedId:
+                    config.variableIds[language],
+
+                actualId:
+                    variable.id,
+
+                expectedOrgId:
+                    config.orgId,
+
+                actualOrgId:
+                    variable.organizationId,
+
+                variableType:
+                    variable.variableType,
+
+                version:
+                    variable.version,
+
+                responseKeys:
+                    Object.keys(variable)
+            }
+        );
+
+        // Validate global variable name.
+
+        if (
+            variable.name !==
+            this.getExpectedName(language)
+        ) {
+
+            throw new Error(
+
+                "Variable name mismatch. " +
+
+                `Expected: ${this.getExpectedName(language)}. ` +
+
+                `Received: ${variable.name}`
+
+            );
+
+        }
+
+        // Validate global variable ID.
+
+        if (
+            variable.id !==
+            config.variableIds[language]
+        ) {
+
+            throw new Error(
+                "Global variable ID mismatch."
+            );
+
+        }
+
+        // The GET API does not currently return
+        // organizationId.
+        //
+        // Validate it only if it is present.
+
+        if (
+            variable.organizationId != null &&
+            variable.organizationId !== config.orgId
+        ) {
+
+            throw new Error(
+                "Organization ID mismatch."
+            );
+
+        }
+
+        // The GET API returns "String" instead of
+        // "STRING". Perform case-insensitive validation.
+
+        if (
+            String(variable.variableType).toUpperCase()
+            !== "STRING"
+        ) {
+
+            throw new Error(
+
+                "Expected a STRING global variable. " +
+
+                `Received: ${variable.variableType}`
+
+            );
+
+        }
+
+        // Verify defaultValue exists.
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                variable,
+                "defaultValue"
+            )
+        ) {
+
+            throw new Error(
+                "Global variable defaultValue missing."
+            );
+
+        }
+
+        // Verify defaultValue is a string or null.
+
+        if (
+            variable.defaultValue !== null &&
+            typeof variable.defaultValue !== "string"
+        ) {
+
+            throw new Error(
+                "Unexpected global variable value type."
+            );
+
+        }
+
+        // The GET API does not currently return version.
+        // Do not require it during retrieval.
+
+        console.log(
+
+            `[Emergency Override] Validation ${language}: PASSED`
+
+        );
+
+        console.log(
+
+            `[Emergency Override] Response keys ${language}:`,
+
+            Object.keys(variable).join(", ")
+
+        );
 
         return variable;
     }
@@ -1099,29 +1105,22 @@ if (variable.organizationId !== config.orgId) {
     }
 
     // ==================================================
-    // PUT GLOBAL VARIABLE
+    // BUILD PUT PAYLOAD
     // ==================================================
 
-    async putVariable(
-        config,
-        language,
-        variable,
-        message
-    ) {
+    buildPayload(config, variable, message) {
 
-        const url =
-            this.getVariableUrl(config, language);
-
-        // Preserve the existing configuration.
-        // Only replace defaultValue.
+        // Use organizationId from the Desktop Layout
+        // because it is not returned by the GET API.
+        //
+        // Preserve all existing configuration values
+        // returned by the GET request.
 
         const payload = {
 
-            organizationId: variable.organizationId,
+            organizationId: config.orgId,
 
             id: variable.id,
-
-            version: variable.version,
 
             name: variable.name,
 
@@ -1147,8 +1146,83 @@ if (variable.organizationId !== config.orgId) {
 
         };
 
+        // Include version only if returned by the API.
+        // Do not invent or hardcode a version number.
+
+        if (
+            variable.version !== undefined &&
+            variable.version !== null
+        ) {
+
+            payload.version = variable.version;
+
+        }
+
+        // Remove undefined properties.
+        // Preserve false, zero, empty strings and null.
+
+        for (const key of Object.keys(payload)) {
+
+            if (payload[key] === undefined) {
+
+                delete payload[key];
+
+            }
+
+        }
+
+        return payload;
+    }
+
+    // ==================================================
+    // PUT GLOBAL VARIABLE
+    // ==================================================
+
+    async putVariable(
+        config,
+        language,
+        variable,
+        message
+    ) {
+
+        const url =
+            this.getVariableUrl(config, language);
+
+        const payload = this.buildPayload(
+
+            config,
+
+            variable,
+
+            message
+
+        );
+
         console.log(
+
             `[Emergency Override] PUT ${language}`
+
+        );
+
+        // Diagnostic logging.
+        // Log payload keys, but not message content.
+
+        console.log(
+
+            `[Emergency Override] PUT payload ${language}`,
+
+            {
+                name: payload.name,
+
+                variableType: payload.variableType,
+
+                version: payload.version,
+
+                messageLength: message.length,
+
+                payloadKeys: Object.keys(payload)
+            }
+
         );
 
         const response = await fetch(url, {
@@ -1175,8 +1249,58 @@ if (variable.organizationId !== config.orgId) {
 
         if (!response.ok) {
 
+            // Retrieve structured API error details when
+            // available, without logging response content.
+
+            let errorCode;
+
+            try {
+
+                const errorBody = await response.json();
+
+                const candidate =
+                    errorBody?.errorCode ??
+                    errorBody?.code;
+
+                if (
+                    typeof candidate === "number" ||
+                    (
+                        typeof candidate === "string" &&
+                        /^[A-Za-z0-9_.-]{1,80}$/.test(candidate)
+                    )
+                ) {
+
+                    errorCode = candidate;
+
+                }
+
+            } catch (error) {
+
+                // The response may not contain JSON.
+
+            }
+
+            console.error(
+
+                `[Emergency Override] PUT ${language} failed`,
+
+                {
+                    status: response.status,
+                    errorCode: errorCode
+                }
+
+            );
+
             throw new Error(
-                this.getApiError(response.status)
+
+                this.getApiError(response.status) +
+
+                (
+                    errorCode !== undefined
+                        ? ` Error code: ${errorCode}`
+                        : ""
+                )
+
             );
 
         }
@@ -1189,15 +1313,21 @@ if (variable.organizationId !== config.orgId) {
         try {
 
             verified = await this.getVariable(
+
                 config,
+
                 language
+
             );
 
         } catch (error) {
 
             throw new Error(
+
                 "Update accepted, but verification failed: " +
+
                 error.message
+
             );
 
         }
@@ -1207,13 +1337,72 @@ if (variable.organizationId !== config.orgId) {
             throw new Error(
 
                 "Update submitted, but stored value " +
+
                 "could not be verified."
 
             );
 
         }
 
+        console.log(
+
+            `[Emergency Override] PUT ${language}: VERIFIED`
+
+        );
+
         return verified;
+    }
+
+    // ==================================================
+    // CONFIGURATION CHANGE DETECTION
+    // ==================================================
+
+    hasConfigurationChanged(original, current) {
+
+        if (!original || !current) {
+
+            return true;
+
+        }
+
+        // Compare version when available.
+
+        if (
+            original.version != null &&
+            current.version != null &&
+            original.version !== current.version
+        ) {
+
+            return true;
+
+        }
+
+        // Because version is not returned by the GET API,
+        // compare the configuration properties directly.
+
+        const properties = [
+
+            "id",
+            "name",
+            "description",
+            "active",
+            "agentEditable",
+            "variableType",
+            "defaultValue",
+            "reportable",
+            "agentViewable",
+            "sensitive",
+            "desktopLabel",
+            "systemDefault"
+
+        ];
+
+        return properties.some(
+
+            property =>
+                original[property] !== current[property]
+
+        );
     }
 
     // ==================================================
@@ -1261,8 +1450,12 @@ if (variable.organizationId !== config.orgId) {
             this.setOverallStatus(
 
                 "Enter an override message for all " +
+
                 "three languages. Missing: " +
-                blankMessages.join(", "),
+
+                blankMessages.map(
+                    language => this.languageLabels[language]
+                ).join(", "),
 
                 "error"
 
@@ -1272,7 +1465,7 @@ if (variable.organizationId !== config.orgId) {
 
         }
 
-        // Validate the maximum global variable length.
+        // Validate maximum global variable length.
 
         const invalidLengths =
             this.languages.filter(language =>
@@ -1287,8 +1480,12 @@ if (variable.organizationId !== config.orgId) {
             this.setOverallStatus(
 
                 "The following messages exceed " +
+
                 `${this.maxLength} characters: ` +
-                invalidLengths.join(", "),
+
+                invalidLengths.map(
+                    language => this.languageLabels[language]
+                ).join(", "),
 
                 "error"
 
@@ -1319,9 +1516,11 @@ if (variable.organizationId !== config.orgId) {
         const confirmed = window.confirm(
 
             "Are you sure you want to update the " +
+
             "emergency override messages?\n\n" +
 
             "These changes will update the associated " +
+
             "Webex Contact Center global variables."
 
         );
@@ -1355,16 +1554,19 @@ if (variable.organizationId !== config.orgId) {
 
             const config = this.getConfiguration();
 
-            // Retrieve the latest version of all three
-            // global variables before making any changes.
+            // Retrieve the latest configuration for
+            // all three global variables.
 
             const currentVariables = await Promise.all(
 
                 this.languages.map(language =>
 
                     this.getVariable(
+
                         config,
+
                         language
+
                     )
 
                 )
@@ -1378,21 +1580,11 @@ if (variable.organizationId !== config.orgId) {
                 this.languages.filter(
                     (language, index) => {
 
-                        const current =
-                            currentVariables[index];
+                        return this.hasConfigurationChanged(
 
-                        const original =
-                            this.variables[language];
+                            this.variables[language],
 
-                        return (
-
-                            !original ||
-
-                            current.version !==
-                                original.version ||
-
-                            current.defaultValue !==
-                                original.defaultValue
+                            currentVariables[index]
 
                         );
 
@@ -1407,7 +1599,9 @@ if (variable.organizationId !== config.orgId) {
 
                     "Configuration changed since loading: " +
 
-                    changed.join(", ") +
+                    changed.map(
+                        language => this.languageLabels[language]
+                    ).join(", ") +
 
                     ". Refresh before updating."
 
