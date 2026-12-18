@@ -12,25 +12,15 @@ class EmergencyOverride extends HTMLElement {
 
         this.initialized = false;
         this.busy = false;
-
         this.overrideConfig = null;
         this.selectedOverrideName = "";
         this.variables = {};
         this.messagesLoaded = false;
+        this.loadedMessageGroup = null;
+        this.initialDraft = null;
 
         this.languages = ["EN", "SP", "KR"];
         this.maxLength = 256;
-
-        // Override names associated with emergency announcements.
-        // These names must match the Business Hours override names.
-
-        this.messageOverrideNames = ["Emergency"];
-
-        this.variableNames = {
-            EN: "gStr_OverrideMessage_ENG",
-            SP: "gStr_OverrideMessage_SPN",
-            KR: "gStr_OverrideMessage_KOR"
-        };
 
         this.languageLabels = {
             EN: "English",
@@ -52,6 +42,7 @@ class EmergencyOverride extends HTMLElement {
     connectedCallback() {
 
         if (!this.initialized) {
+
             this.render();
             this.bindEvents();
             this.initialized = true;
@@ -60,13 +51,33 @@ class EmergencyOverride extends HTMLElement {
         this.updateTheme();
 
         console.log(
-            "[Emergency Override V10] Initialized"
+            "[Emergency Override V11] Initialized"
         );
 
         this.loadConfiguration();
+
+        if (!this.clockTimer) {
+
+            this.clockTimer = setInterval(() => {
+
+                if (!this.busy && this.overrideConfig) {
+                    this.syncUI();
+                }
+
+            }, 15000);
+        }
     }
 
-    attributeChangedCallback(name, oldValue, newValue) {
+    disconnectedCallback() {
+
+        if (this.clockTimer) {
+
+            clearInterval(this.clockTimer);
+            this.clockTimer = null;
+        }
+    }
+
+    attributeChangedCallback(name) {
 
         if (name === "dark-mode") {
             this.updateTheme();
@@ -83,6 +94,7 @@ class EmergencyOverride extends HTMLElement {
             this.getAttribute("dark-mode") === "true";
 
         const colors = {
+
             "--widget-background":
                 darkMode ? "#242424" : "#ffffff",
 
@@ -110,9 +122,65 @@ class EmergencyOverride extends HTMLElement {
 
         Object.entries(colors).forEach(
             ([name, value]) => {
+
                 this.style.setProperty(name, value);
             }
         );
+    }
+
+    // ==================================================
+    // DOM HELPERS
+    // ==================================================
+
+    el(id) {
+        return this.shadowRoot.getElementById(id);
+    }
+
+    getRadio(name) {
+
+        return this.shadowRoot.querySelector(
+            `input[name="${name}"]:checked`
+        )?.value;
+    }
+
+    setRadio(name, value) {
+
+        this.shadowRoot.querySelectorAll(
+            `input[name="${name}"]`
+        ).forEach(input => {
+
+            input.checked =
+                input.value === String(value);
+        });
+    }
+
+    setStatus(id, message, type = "info") {
+
+        const element = this.el(id);
+
+        element.textContent = message;
+
+        element.className =
+
+            id === "overallStatus"
+
+                ? `status overall-status ${type}`
+
+                : `status ${type}`;
+    }
+
+    setOverallStatus(message, type = "info") {
+
+        this.setStatus(
+            "overallStatus",
+            message,
+            type
+        );
+    }
+
+    resetReview() {
+
+        this.el("messagesReviewed").checked = false;
     }
 
     // ==================================================
@@ -122,6 +190,7 @@ class EmergencyOverride extends HTMLElement {
     renderLanguageField(language) {
 
         return `
+
             <div class="message-field">
 
                 <label for="message${language}">
@@ -139,9 +208,10 @@ class EmergencyOverride extends HTMLElement {
 
                 <div class="field-details">
 
-                    <span class="variable-name">
-                        ${this.variableNames[language]}
-                    </span>
+                    <span
+                        id="variableName${language}"
+                        class="variable-name"
+                    ></span>
 
                     <span
                         id="counter${language}"
@@ -206,31 +276,31 @@ class EmergencyOverride extends HTMLElement {
                 h1 {
                     font-size: 26px;
                     font-weight: 600;
-                    margin: 0 0 8px 0;
+                    margin: 0 0 8px;
                 }
 
                 h2 {
                     font-size: 21px;
                     font-weight: 600;
-                    margin: 0 0 18px 0;
+                    margin: 0 0 18px;
                 }
 
                 h3 {
                     font-size: 17px;
                     font-weight: 600;
-                    margin: 0 0 14px 0;
+                    margin: 0 0 14px;
                 }
 
                 .configuration-name {
                     font-size: 14px;
                     opacity: 0.75;
-                    margin: 0 0 24px 0;
+                    margin: 0 0 24px;
                 }
 
                 .description {
                     font-size: 14px;
                     line-height: 1.6;
-                    margin: 0 0 20px 0;
+                    margin: 0 0 20px;
                 }
 
                 .panel {
@@ -295,7 +365,7 @@ class EmergencyOverride extends HTMLElement {
                 fieldset {
                     border: 0;
                     padding: 0;
-                    margin: 20px 0;
+                    margin: 16px 0;
                     min-width: 0;
                 }
 
@@ -430,6 +500,7 @@ class EmergencyOverride extends HTMLElement {
 
                 .variable-name {
                     opacity: 0.7;
+                    overflow-wrap: anywhere;
                 }
 
                 .counter {
@@ -583,8 +654,6 @@ class EmergencyOverride extends HTMLElement {
 
                         <h2>Override Configuration</h2>
 
-                        <!-- OVERRIDE SELECTION -->
-
                         <div class="field">
 
                             <label for="overrideSelect">
@@ -602,8 +671,6 @@ class EmergencyOverride extends HTMLElement {
 
                         </div>
 
-                        <!-- SELECTED OVERRIDE DETAILS -->
-
                         <div id="overrideDetails" hidden>
 
                             <div class="current-status">
@@ -618,8 +685,6 @@ class EmergencyOverride extends HTMLElement {
                                 id="savedDetails"
                                 class="saved-details"
                             ></div>
-
-                            <!-- ENABLE / DISABLE -->
 
                             <fieldset>
 
@@ -655,19 +720,19 @@ class EmergencyOverride extends HTMLElement {
 
                             </fieldset>
 
-                            <!-- ENABLED CONFIGURATION -->
+                            <div
+                                id="unsupportedWarning"
+                                class="notice"
+                                hidden
+                            ></div>
 
                             <div id="enabledFields" hidden>
-
-                                <!-- OVERRIDE TYPE -->
 
                                 <div class="section">
 
                                     <fieldset>
 
-                                        <legend>
-                                            Override Type
-                                        </legend>
+                                        <legend>Override Type</legend>
 
                                         <div class="radio-row">
 
@@ -700,8 +765,6 @@ class EmergencyOverride extends HTMLElement {
                                     </fieldset>
 
                                 </div>
-
-                                <!-- ACTIVATION METHOD -->
 
                                 <div class="section">
 
@@ -753,8 +816,6 @@ class EmergencyOverride extends HTMLElement {
 
                                     </fieldset>
 
-                                    <!-- IMMEDIATE END TIME -->
-
                                     <div id="immediateEndFields" hidden>
 
                                         <div class="field">
@@ -778,8 +839,6 @@ class EmergencyOverride extends HTMLElement {
                                         </div>
 
                                     </div>
-
-                                    <!-- MANUAL SCHEDULER -->
 
                                     <div id="manualSchedule" hidden>
 
@@ -845,12 +904,7 @@ class EmergencyOverride extends HTMLElement {
 
                                     </div>
 
-                                    <!-- ACTIVATION SUMMARY -->
-
-                                    <div
-                                        id="activationSummary"
-                                        class="activation-summary"
-                                    >
+                                    <div class="activation-summary">
 
                                         <div class="summary-title">
                                             Activation Summary
@@ -889,9 +943,13 @@ class EmergencyOverride extends HTMLElement {
                                         role="status"
                                     ></div>
 
-                                </div>
+                                    <div
+                                        id="overlapWarning"
+                                        class="notice"
+                                        hidden
+                                    ></div>
 
-                                <!-- EMERGENCY MESSAGES -->
+                                </div>
 
                                 <div
                                     id="messageSection"
@@ -899,16 +957,16 @@ class EmergencyOverride extends HTMLElement {
                                     hidden
                                 >
 
-                                    <h2>
-                                        Emergency Override Messages
+                                    <h2 id="messageSectionTitle">
+                                        Override Messages
                                     </h2>
 
                                     <p class="description">
                                         Review and update the announcements
                                         callers will hear during this
-                                        emergency override. Each message
-                                        may contain a maximum of
-                                        ${this.maxLength} characters.
+                                        override. Each message may contain
+                                        a maximum of ${this.maxLength}
+                                        characters.
                                     </p>
 
                                     <div
@@ -924,18 +982,16 @@ class EmergencyOverride extends HTMLElement {
                                             )
                                     ).join("")}
 
-                                    <!-- SHARED VARIABLE WARNING -->
-
                                     <div
                                         id="futureMessageWarning"
                                         class="notice"
                                         hidden
                                     >
                                         Announcement changes take effect
-                                        immediately, even when override
-                                        activation is scheduled for a
-                                        future date. These messages are
-                                        shared global variables.
+                                        immediately, even when activation
+                                        is scheduled for a future date.
+                                        These variables are shared by
+                                        calls using this override category.
                                     </div>
 
                                     <div
@@ -950,8 +1006,6 @@ class EmergencyOverride extends HTMLElement {
                                         update is completed.
                                     </div>
 
-                                    <!-- MESSAGE REVIEW -->
-
                                     <div class="review-box">
 
                                         <label class="review-label">
@@ -963,9 +1017,9 @@ class EmergencyOverride extends HTMLElement {
                                             >
 
                                             <span>
-                                                I have reviewed all emergency
-                                                override messages and confirm
-                                                they are appropriate for this
+                                                I have reviewed all override
+                                                messages and confirm they
+                                                are appropriate for this
                                                 override.
                                             </span>
 
@@ -977,6 +1031,12 @@ class EmergencyOverride extends HTMLElement {
                                             configuration is updated.
                                         </div>
 
+                                        <div
+                                            id="messageValidation"
+                                            class="status error"
+                                            role="status"
+                                        ></div>
+
                                     </div>
 
                                 </div>
@@ -985,16 +1045,12 @@ class EmergencyOverride extends HTMLElement {
 
                         </div>
 
-                        <!-- OVERALL STATUS -->
-
                         <div
                             id="overallStatus"
                             class="status overall-status"
                             role="status"
                             aria-live="polite"
                         ></div>
-
-                        <!-- PAGE ACTIONS -->
 
                         <div class="footer">
 
@@ -1032,74 +1088,19 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // DOM HELPERS
-    // ==================================================
-
-    el(id) {
-        return this.shadowRoot.getElementById(id);
-    }
-
-    getRadio(name) {
-
-        return this.shadowRoot.querySelector(
-            `input[name="${name}"]:checked`
-        )?.value;
-    }
-
-    setRadio(name, value) {
-
-        this.shadowRoot.querySelectorAll(
-            `input[name="${name}"]`
-        ).forEach(input => {
-
-            input.checked =
-                input.value === String(value);
-        });
-    }
-
-    setStatus(id, message, type = "info") {
-
-        const element = this.el(id);
-
-        element.textContent = message;
-
-        element.className =
-
-            id === "overallStatus"
-
-                ? `status overall-status ${type}`
-
-                : `status ${type}`;
-    }
-
-    setOverallStatus(message, type = "info") {
-
-        this.setStatus(
-            "overallStatus",
-            message,
-            type
-        );
-    }
-
-    resetReview() {
-
-        this.el("messagesReviewed").checked = false;
-    }
-
-    // ==================================================
     // EVENT LISTENERS
     // ==================================================
 
     bindEvents() {
 
-        // Override selection.
-
         this.el("overrideSelect")
             .addEventListener("change", event => {
 
                 if (this.busy) {
+
                     event.target.value =
                         this.selectedOverrideName;
+
                     return;
                 }
 
@@ -1116,16 +1117,14 @@ class EmergencyOverride extends HTMLElement {
                     return;
                 }
 
+                this.setOverallStatus("");
+
                 this.showOverride(
                     event.target.value
                 );
 
-                this.setOverallStatus("");
-
                 this.ensureMessagesLoaded();
             });
-
-        // Override status, type and activation method.
 
         this.el("overrideDetails")
             .addEventListener("input", event => {
@@ -1147,8 +1146,6 @@ class EmergencyOverride extends HTMLElement {
                 this.ensureMessagesLoaded();
             });
 
-        // Language message changes.
-
         for (const language of this.languages) {
 
             this.el(`message${language}`)
@@ -1162,8 +1159,6 @@ class EmergencyOverride extends HTMLElement {
                     );
                 });
         }
-
-        // Refresh.
 
         this.el("refreshButton")
             .addEventListener("click", () => {
@@ -1179,6 +1174,7 @@ class EmergencyOverride extends HTMLElement {
                         "Unsaved changes will be discarded."
                     )
                 ) {
+
                     return;
                 }
 
@@ -1186,8 +1182,6 @@ class EmergencyOverride extends HTMLElement {
                     this.selectedOverrideName
                 );
             });
-
-        // Cancel.
 
         this.el("cancelButton")
             .addEventListener("click", () => {
@@ -1202,6 +1196,7 @@ class EmergencyOverride extends HTMLElement {
                         "Discard unsaved changes?"
                     )
                 ) {
+
                     return;
                 }
 
@@ -1212,8 +1207,6 @@ class EmergencyOverride extends HTMLElement {
                 this.setOverallStatus("");
             });
 
-        // Submit coordinated update.
-
         this.el("updateButton")
             .addEventListener("click", () => {
 
@@ -1222,35 +1215,82 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // API CONFIGURATION
+    // ATTRIBUTE VALIDATION
+    // ==================================================
+
+    readAttribute(name) {
+
+        const value =
+            this.getAttribute(name)?.trim();
+
+        if (
+
+            !value ||
+
+            value.startsWith("$STORE") ||
+
+            /^<.*>$/.test(value)
+        ) {
+
+            throw new Error(
+                `Missing or unresolved Desktop Layout attribute: ${name}`
+            );
+        }
+
+        return value;
+    }
+
+    validateUuid(value, attributeName) {
+
+        const pattern =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+        if (!pattern.test(value)) {
+
+            throw new Error(
+                `Invalid UUID in attribute: ${attributeName}`
+            );
+        }
+
+        return value;
+    }
+
+    // ==================================================
+    // DYNAMIC DATA CENTER CONFIGURATION
     // ==================================================
 
     getBaseConfiguration() {
 
         const accessToken =
-            this.getAttribute("access-token");
+            this.readAttribute("access-token");
 
         const orgId =
-            this.getAttribute("org-id");
+            this.validateUuid(
 
-        // Retain the working US1 configuration
-        // from Versions 8 and 9.
+                this.readAttribute("org-id"),
 
-        const dataCenter = "us1";
+                "org-id"
+            );
 
-        if (
-            [accessToken, orgId].some(value =>
+        const rawDataCenter =
+            this.readAttribute("data-center");
 
-                !value ||
+        // Examples:
+        //
+        // produs1 -> us1
+        // prodeu1 -> eu1
+        // us1     -> us1
+        // eu1     -> eu1
 
-                !value.trim() ||
+        const dataCenter =
+            rawDataCenter
+                .toLowerCase()
+                .replace(/^prod/, "");
 
-                value.startsWith("$STORE")
-            )
-        ) {
+        if (!/^[a-z]{2}[0-9]{1,2}$/.test(dataCenter)) {
 
             throw new Error(
-                "Widget authentication configuration is incomplete."
+                `Unsupported data center: ${rawDataCenter}`
             );
         }
 
@@ -1274,18 +1314,12 @@ class EmergencyOverride extends HTMLElement {
             this.getBaseConfiguration();
 
         const overrideId =
-            this.getAttribute("override-id");
+            this.validateUuid(
 
-        if (
-            !overrideId ||
-            !overrideId.trim() ||
-            overrideId.startsWith("$STORE")
-        ) {
+                this.readAttribute("override-id"),
 
-            throw new Error(
-                "Override configuration ID is missing."
+                "override-id"
             );
-        }
 
         return {
 
@@ -1299,51 +1333,223 @@ class EmergencyOverride extends HTMLElement {
         };
     }
 
-    getVariableConfiguration() {
+    // ==================================================
+    // DYNAMIC OVERRIDE GROUP CONFIGURATION
+    // ==================================================
 
-        const config =
-            this.getBaseConfiguration();
+    getOverrideGroups() {
 
-        const variableIds = {
+        const emergencyName =
+            this.readAttribute(
+                "emergency-override-name"
+            );
 
-            EN: this.getAttribute("variable-id-en"),
-
-            SP: this.getAttribute("variable-id-sp"),
-
-            KR: this.getAttribute("variable-id-kr")
-        };
-
-        const ids =
-            Object.values(variableIds);
+        const otherName =
+            this.readAttribute(
+                "other-override-name"
+            );
 
         if (
-            ids.some(value =>
 
-                !value ||
+            emergencyName.toLowerCase() ===
 
-                !value.trim() ||
-
-                value.startsWith("$STORE")
-            )
+            otherName.toLowerCase()
         ) {
 
             throw new Error(
-                "Global variable configuration is incomplete."
-            );
-        }
-
-        if (new Set(ids).size !== ids.length) {
-
-            throw new Error(
-                "Each language must have a unique variable ID."
+                "Emergency and Other override names must be different."
             );
         }
 
         return {
-            ...config,
-            variableIds
+
+            emergency: {
+
+                key: "emergency",
+
+                name: emergencyName,
+
+                attributePrefix: "variable"
+            },
+
+            other: {
+
+                key: "other",
+
+                name: otherName,
+
+                attributePrefix: "other-variable"
+            }
         };
     }
+
+    getSelectedGroup(
+        name = this.selectedOverrideName
+    ) {
+
+        try {
+
+            const groups =
+                this.getOverrideGroups();
+
+            return Object.values(groups).find(
+                group => group.name === name
+            ) || null;
+
+        } catch (error) {
+
+            return null;
+        }
+    }
+
+    // ==================================================
+    // VALIDATE ALL SIX VARIABLE MAPPINGS
+    // ==================================================
+
+    getAllVariableMappings() {
+
+        const groups =
+            this.getOverrideGroups();
+
+        const mappings = {};
+
+        const allIds = [];
+
+        const allNames = [];
+
+        for (const group of Object.values(groups)) {
+
+            const variableIds = {};
+
+            const variableNames = {};
+
+            for (const language of this.languages) {
+
+                const suffix =
+                    language.toLowerCase();
+
+                const idAttribute =
+                    `${group.attributePrefix}-id-${suffix}`;
+
+                const nameAttribute =
+                    `${group.attributePrefix}-name-${suffix}`;
+
+                const id =
+                    this.validateUuid(
+
+                        this.readAttribute(idAttribute),
+
+                        idAttribute
+                    );
+
+                const name =
+                    this.readAttribute(nameAttribute);
+
+                variableIds[language] = id;
+
+                variableNames[language] = name;
+
+                allIds.push(
+                    id.toLowerCase()
+                );
+
+                allNames.push(
+                    name.toLowerCase()
+                );
+            }
+
+            mappings[group.key] = {
+
+                ...group,
+
+                variableIds,
+
+                variableNames
+            };
+        }
+
+        if (new Set(allIds).size !== 6) {
+
+            throw new Error(
+
+                "All six global variable IDs must be unique. " +
+
+                "Check the Desktop Layout configuration."
+            );
+        }
+
+        if (new Set(allNames).size !== 6) {
+
+            throw new Error(
+
+                "All six global variable names must be unique. " +
+
+                "Check the Desktop Layout configuration."
+            );
+        }
+
+        return mappings;
+    }
+
+    getVariableConfiguration(
+        selectedName = this.selectedOverrideName
+    ) {
+
+        const config =
+            this.getBaseConfiguration();
+
+        const mappings =
+            this.getAllVariableMappings();
+
+        const mapping =
+            Object.values(mappings).find(
+
+                group => group.name === selectedName
+            );
+
+        if (!mapping) {
+
+            throw new Error(
+
+                `No global variable mapping exists for "${selectedName}".`
+            );
+        }
+
+        return {
+
+            ...config,
+
+            groupKey: mapping.key,
+
+            overrideName: mapping.name,
+
+            variableIds: mapping.variableIds,
+
+            variableNames: mapping.variableNames
+        };
+    }
+
+    getMappingSignature(config) {
+
+        return JSON.stringify({
+
+            orgId: config.orgId,
+
+            dataCenter: config.dataCenter,
+
+            groupKey: config.groupKey,
+
+            overrideName: config.overrideName,
+
+            variableIds: config.variableIds,
+
+            variableNames: config.variableNames
+        });
+    }
+
+    // ==================================================
+    // API UTILITIES
+    // ==================================================
 
     getHeaders(accessToken) {
 
@@ -1372,44 +1578,84 @@ class EmergencyOverride extends HTMLElement {
         );
     }
 
-    // ==================================================
-    // API ERROR HANDLING
-    // ==================================================
-
     getApiError(status) {
 
-        switch (status) {
+        const errors = {
 
-            case 400:
-                return "Invalid request (400).";
+            400: "Invalid request",
 
-            case 401:
-                return "Authentication failed (401).";
+            401: "Authentication failed",
 
-            case 403:
-                return "Permission denied (403).";
+            403: "Permission denied",
 
-            case 404:
-                return "Resource not found (404).";
+            404: "Resource not found",
 
-            case 409:
-                return "Configuration conflict (409).";
+            409: "Configuration conflict",
 
-            case 412:
-                return "Configuration changed (412).";
+            412: "Configuration changed",
 
-            case 429:
-                return "Too many requests (429).";
+            429: "Too many requests",
 
-            case 500:
-                return "Internal server error (500).";
+            500: "Internal server error",
 
-            case 503:
-                return "Service unavailable (503).";
+            503: "Service unavailable"
+        };
 
-            default:
-                return `API error (${status}).`;
+        return `${errors[status] || "API error"} (${status}).`;
+    }
+
+    async apiRequest(
+        url,
+        accessToken,
+        method,
+        payload,
+        logLabel
+    ) {
+
+        const options = {
+
+            method,
+
+            redirect: "error",
+
+            headers:
+                this.getHeaders(accessToken)
+        };
+
+        if (method === "GET") {
+
+            options.cache = "no-store";
         }
+
+        if (payload !== undefined) {
+
+            options.body =
+                JSON.stringify(payload);
+        }
+
+        const response =
+            await fetch(url, options);
+
+        console.log(
+
+            logLabel,
+
+            method,
+
+            response.status
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+
+                `${logLabel}: ` +
+
+                this.getApiError(response.status)
+            );
+        }
+
+        return response;
     }
 
     // ==================================================
@@ -1460,10 +1706,10 @@ class EmergencyOverride extends HTMLElement {
     // TIME ZONE UTILITIES
     // ==================================================
 
-    getLocalParts(timezone, date = new Date()) {
-
-        // Convert the current instant into the
-        // configured Business Hours time zone.
+    getLocalParts(
+        timezone,
+        date = new Date()
+    ) {
 
         const formatter =
             new Intl.DateTimeFormat("en-GB", {
@@ -1483,13 +1729,10 @@ class EmergencyOverride extends HTMLElement {
                 hourCycle: "h23"
             });
 
-        const parts =
-            formatter.formatToParts(date);
-
         const values =
             Object.fromEntries(
 
-                parts
+                formatter.formatToParts(date)
                     .filter(part =>
                         part.type !== "literal"
                     )
@@ -1541,39 +1784,39 @@ class EmergencyOverride extends HTMLElement {
     validDateTime(value) {
 
         if (
+
             typeof value !== "string" ||
 
             !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/
                 .test(value)
         ) {
+
             return false;
         }
-
-        // Validate calendar dates without interpreting
-        // the supplied value as the browser's local time.
 
         const parsed =
             new Date(`${value}:00Z`);
 
         if (Number.isNaN(parsed.getTime())) {
+
             return false;
         }
 
         return (
+
             parsed.toISOString().slice(0, 16) ===
+
             value
         );
     }
 
-    // Determine whether a local date/time is valid
-    // and unambiguous in the Business Hours time zone.
-    //
-    // This prevents manually scheduling a nonexistent
-    // or repeated time during daylight saving changes.
+    // Reject ambiguous or nonexistent local times
+    // during daylight saving transitions.
 
     validateZonedDateTime(value, timezone) {
 
         if (!this.validDateTime(value)) {
+
             return false;
         }
 
@@ -1581,8 +1824,6 @@ class EmergencyOverride extends HTMLElement {
             Date.parse(`${value}:00Z`);
 
         const offsets = new Set();
-
-        // Sample offsets around the requested date.
 
         for (const hours of [-36, -12, 0, 12, 36]) {
 
@@ -1611,6 +1852,7 @@ class EmergencyOverride extends HTMLElement {
                 new Date(target - offset);
 
             if (
+
                 this.getLocalParts(
                     timezone,
                     candidate
@@ -1629,11 +1871,9 @@ class EmergencyOverride extends HTMLElement {
     formatDateTime(value) {
 
         if (!this.validDateTime(value)) {
+
             return "Not selected";
         }
-
-        // Format the wall-clock value without converting
-        // it to the supervisor's browser time zone.
 
         return new Intl.DateTimeFormat("en-US", {
 
@@ -1659,6 +1899,7 @@ class EmergencyOverride extends HTMLElement {
     formatTime(value) {
 
         if (
+
             !/^(?:[01]\d|2[0-3]):[0-5]\d$/
                 .test(value || "")
         ) {
@@ -1685,32 +1926,19 @@ class EmergencyOverride extends HTMLElement {
 
     async fetchOverride(config) {
 
-        const response = await fetch(config.url, {
+        const response =
+            await this.apiRequest(
 
-            method: "GET",
+                config.url,
 
-            redirect: "error",
+                config.accessToken,
 
-            cache: "no-store",
+                "GET",
 
-            headers:
-                this.getHeaders(config.accessToken)
-        });
+                undefined,
 
-        console.log(
-            "[Override Configuration] GET",
-            response.status
-        );
-
-        if (!response.ok) {
-
-            throw new Error(
-
-                "Unable to retrieve override configuration. " +
-
-                this.getApiError(response.status)
+                "[Override Configuration]"
             );
-        }
 
         const data =
             await response.json();
@@ -1733,11 +1961,7 @@ class EmergencyOverride extends HTMLElement {
             );
         }
 
-        // Validate the configured time zone.
-
         this.getLocalParts(data.timezone);
-
-        // Override entries must have unique names.
 
         const names =
             data.overrides.map(entry =>
@@ -1770,36 +1994,28 @@ class EmergencyOverride extends HTMLElement {
 
     async fetchVariable(config, language) {
 
-        const response = await fetch(
+        const label =
 
-            this.getVariableUrl(config, language),
+            `[Override Messages: ${config.overrideName}] ` +
 
-            {
+            language;
 
-                method: "GET",
+        const response =
+            await this.apiRequest(
 
-                redirect: "error",
+                this.getVariableUrl(
+                    config,
+                    language
+                ),
 
-                cache: "no-store",
+                config.accessToken,
 
-                headers:
-                    this.getHeaders(config.accessToken)
-            }
-        );
+                "GET",
 
-        console.log(
+                undefined,
 
-            `[Emergency Messages] GET ${language}`,
-
-            response.status
-        );
-
-        if (!response.ok) {
-
-            throw new Error(
-                this.getApiError(response.status)
+                label
             );
-        }
 
         const variable =
             await response.json();
@@ -1819,7 +2035,9 @@ class EmergencyOverride extends HTMLElement {
         }
 
         if (
+
             variable.id !==
+
             config.variableIds[language]
         ) {
 
@@ -1829,19 +2047,21 @@ class EmergencyOverride extends HTMLElement {
         }
 
         if (
+
             variable.name !==
-            this.variableNames[language]
+
+            config.variableNames[language]
         ) {
 
             throw new Error(
 
                 "Global variable name mismatch. " +
 
-                `Expected: ${this.variableNames[language]}`
+                `Expected: ${config.variableNames[language]}. ` +
+
+                `Received: ${variable.name}.`
             );
         }
-
-        // Organization ID is not always returned.
 
         if (
 
@@ -1858,7 +2078,9 @@ class EmergencyOverride extends HTMLElement {
         }
 
         if (
+
             String(variable.variableType).toUpperCase()
+
             !== "STRING"
         ) {
 
@@ -1889,17 +2111,17 @@ class EmergencyOverride extends HTMLElement {
 
         console.log(
 
-            `[Emergency Messages] Validation ${language}: PASSED`,
+            `${label}: VALIDATED`,
 
             {
+
+                group: config.groupKey,
 
                 name: variable.name,
 
                 id: variable.id,
 
-                variableType: variable.variableType,
-
-                responseKeys: Object.keys(variable)
+                variableType: variable.variableType
             }
         );
 
@@ -1907,7 +2129,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // LOAD OVERRIDE CONFIGURATION
+    // LOAD CONFIGURATION
     // ==================================================
 
     async loadConfiguration(
@@ -1924,11 +2146,7 @@ class EmergencyOverride extends HTMLElement {
 
         this.selectedOverrideName = "";
 
-        this.variables = {};
-
-        this.messagesLoaded = false;
-
-        this.resetReview();
+        this.clearMessages();
 
         this.el("configurationName").textContent = "";
 
@@ -1956,6 +2174,13 @@ class EmergencyOverride extends HTMLElement {
             const config =
                 this.getOverrideConfiguration();
 
+            console.log(
+
+                "[Emergency Override V11] Data center",
+
+                config.dataCenter
+            );
+
             const data =
                 await this.fetchOverride(config);
 
@@ -1973,14 +2198,30 @@ class EmergencyOverride extends HTMLElement {
                     : "No override entries found."
             );
 
+            // Report missing message configuration
+            // without preventing emergency deactivation.
+
+            try {
+
+                this.getAllVariableMappings();
+
+            } catch (error) {
+
+                this.setOverallStatus(
+
+                    error.message +
+
+                    " Force Closed activation is unavailable " +
+
+                    "until the configuration is corrected.",
+
+                    "warning"
+                );
+            }
+
         } catch (error) {
 
-            console.error(
-
-                "[Override Configuration]",
-
-                error.message
-            );
+            this.overrideConfig = null;
 
             this.setOverallStatus(
 
@@ -2054,10 +2295,6 @@ class EmergencyOverride extends HTMLElement {
         this.showOverride(select.value);
     }
 
-    // ==================================================
-    // SELECTED OVERRIDE
-    // ==================================================
-
     getSelectedOverride() {
 
         return this.overrideConfig?.overrides.find(
@@ -2091,13 +2328,19 @@ class EmergencyOverride extends HTMLElement {
         );
     }
 
-    showOverride(name) {
+    // ==================================================
+    // CLEAR MESSAGE GROUP STATE
+    // ==================================================
 
-        this.selectedOverrideName = name;
+    clearMessages() {
 
         this.variables = {};
 
         this.messagesLoaded = false;
+
+        this.loadedMessageGroup = null;
+
+        this.loadedMappingSignature = null;
 
         this.resetReview();
 
@@ -2106,9 +2349,17 @@ class EmergencyOverride extends HTMLElement {
             ""
         );
 
+        this.setStatus(
+            "messageValidation",
+            ""
+        );
+
         for (const language of this.languages) {
 
             this.el(`message${language}`).value = "";
+
+            this.el(`variableName${language}`)
+                .textContent = "";
 
             this.setStatus(
                 `status${language}`,
@@ -2117,6 +2368,19 @@ class EmergencyOverride extends HTMLElement {
 
             this.updateCounter(language);
         }
+    }
+
+    // ==================================================
+    // DISPLAY SELECTED OVERRIDE
+    // ==================================================
+
+    showOverride(name) {
+
+        this.selectedOverrideName = name;
+
+        this.clearMessages();
+
+        this.initialDraft = null;
 
         const entry =
             this.getSelectedOverride();
@@ -2130,8 +2394,6 @@ class EmergencyOverride extends HTMLElement {
 
             return;
         }
-
-        // Display the currently saved status.
 
         const status =
             this.el("currentStatus");
@@ -2156,9 +2418,6 @@ class EmergencyOverride extends HTMLElement {
 
                 : "status-disabled";
 
-        // Display the existing saved configuration
-        // separately from the proposed configuration.
-
         const savedType =
 
             entry.type === "NON_WORKING_HOURS"
@@ -2179,8 +2438,6 @@ class EmergencyOverride extends HTMLElement {
 
             `to ${this.formatDateTime(entry.endDateTime)}`;
 
-        // Prepopulate status and type.
-
         this.setRadio(
             "overrideEnabled",
             entry.workingHours
@@ -2192,18 +2449,11 @@ class EmergencyOverride extends HTMLElement {
         );
 
         // Default activation method.
-        //
-        // Selecting an already enabled override does
-        // not change its saved schedule until Update
-        // is explicitly confirmed.
 
         this.setRadio(
             "activationMethod",
             "EOD"
         );
-
-        // Prepopulate the manual scheduler with
-        // the existing saved configuration.
 
         const [startDate, startTime] =
 
@@ -2227,13 +2477,11 @@ class EmergencyOverride extends HTMLElement {
         this.el("endTime").value =
             endTime || "";
 
-        // Immediate end time requires an explicit
-        // user selection.
-
         this.el("immediateEndTime").value = "";
 
-        // Capture the initial form state for
-        // unsaved-change detection.
+        this.el("messageSectionTitle").textContent =
+
+            `${name} Override Messages`;
 
         this.initialDraft =
             this.captureFormState();
@@ -2242,16 +2490,14 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // CONDITIONAL MESSAGE REQUIREMENTS
+    // MESSAGE REQUIREMENTS
     // ==================================================
 
     requiresMessages() {
 
         return (
 
-            this.messageOverrideNames.includes(
-                this.selectedOverrideName
-            ) &&
+            !!this.getSelectedOverride() &&
 
             this.getRadio("overrideEnabled") === "true" &&
 
@@ -2261,7 +2507,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // LOAD EMERGENCY MESSAGES WHEN REQUIRED
+    // LOAD SELECTED MESSAGE GROUP
     // ==================================================
 
     async ensureMessagesLoaded() {
@@ -2269,8 +2515,6 @@ class EmergencyOverride extends HTMLElement {
         if (
 
             this.busy ||
-
-            this.messagesLoaded ||
 
             !this.requiresMessages() ||
 
@@ -2282,23 +2526,72 @@ class EmergencyOverride extends HTMLElement {
             return;
         }
 
+        let config;
+
+        try {
+
+            config =
+                this.getVariableConfiguration();
+
+        } catch (error) {
+
+            this.messagesLoaded = false;
+
+            this.setStatus(
+
+                "messageLoadStatus",
+
+                error.message,
+
+                "error"
+            );
+
+            this.syncUI();
+
+            return;
+        }
+
+        const signature =
+            this.getMappingSignature(config);
+
+        if (
+
+            this.messagesLoaded &&
+
+            this.loadedMessageGroup === config.groupKey &&
+
+            this.loadedMappingSignature === signature
+        ) {
+
+            return;
+        }
+
         this.busy = true;
 
-        this.resetReview();
+        this.clearMessages();
 
         this.syncUI();
+
+        this.el("messageSectionTitle").textContent =
+
+            `${config.overrideName} Override Messages`;
+
+        for (const language of this.languages) {
+
+            this.el(`variableName${language}`)
+                .textContent =
+
+                    config.variableNames[language];
+        }
 
         this.setStatus(
 
             "messageLoadStatus",
 
-            "Retrieving current emergency announcements..."
+            `Retrieving ${config.overrideName} announcements...`
         );
 
         try {
-
-            const config =
-                this.getVariableConfiguration();
 
             const results =
                 await Promise.allSettled(
@@ -2350,7 +2643,7 @@ class EmergencyOverride extends HTMLElement {
 
                         `status${language}`,
 
-                        result.reason.message ||
+                        result.reason?.message ||
 
                             "Unable to retrieve message.",
 
@@ -2365,11 +2658,17 @@ class EmergencyOverride extends HTMLElement {
 
             if (this.messagesLoaded) {
 
+                this.loadedMessageGroup =
+                    config.groupKey;
+
+                this.loadedMappingSignature =
+                    signature;
+
                 this.setStatus(
 
                     "messageLoadStatus",
 
-                    "All current announcements loaded.",
+                    `All ${config.overrideName} announcements loaded.`,
 
                     "success"
                 );
@@ -2410,7 +2709,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // MESSAGE CHARACTER COUNTERS
+    // MESSAGE VALIDATION
     // ==================================================
 
     updateCounter(language) {
@@ -2448,12 +2747,28 @@ class EmergencyOverride extends HTMLElement {
         );
     }
 
-    validateMessages(messages) {
+    validateMessages(messages, config) {
 
         if (!this.messagesLoaded) {
 
             throw new Error(
-                "All emergency announcements must be loaded."
+                "All override announcements must be loaded."
+            );
+        }
+
+        if (
+
+            this.loadedMessageGroup !== config.groupKey ||
+
+            this.loadedMappingSignature !==
+                this.getMappingSignature(config)
+        ) {
+
+            throw new Error(
+
+                "The loaded announcements do not match " +
+
+                "the selected override. Refresh before updating."
             );
         }
 
@@ -2461,6 +2776,18 @@ class EmergencyOverride extends HTMLElement {
 
             const message =
                 messages[language];
+
+            if (
+
+                this.variables[language]?.id !==
+
+                config.variableIds[language]
+            ) {
+
+                throw new Error(
+                    "Loaded global variable ID mismatch."
+                );
+            }
 
             if (!message.trim()) {
 
@@ -2486,7 +2813,7 @@ class EmergencyOverride extends HTMLElement {
         if (!this.el("messagesReviewed").checked) {
 
             throw new Error(
-                "Review and confirm all emergency announcements."
+                "Review and confirm all override announcements."
             );
         }
     }
@@ -2561,7 +2888,9 @@ class EmergencyOverride extends HTMLElement {
             });
 
         return (
+
             configurationChanged ||
+
             messagesChanged
         );
     }
@@ -2578,6 +2907,7 @@ class EmergencyOverride extends HTMLElement {
         if (enabled === "false") {
 
             return {
+
                 workingHours: false
             };
         }
@@ -2586,6 +2916,16 @@ class EmergencyOverride extends HTMLElement {
 
             throw new Error(
                 "Select an override status."
+            );
+        }
+
+        if (!this.getSelectedGroup()) {
+
+            throw new Error(
+
+                "This override is not mapped to a supported " +
+
+                "override category."
             );
         }
 
@@ -2621,10 +2961,6 @@ class EmergencyOverride extends HTMLElement {
         };
 
         if (method === "EOD") {
-
-            // Capture the intended local calendar date.
-            // Do not silently roll into tomorrow if the
-            // update crosses midnight.
 
             intent.activationDate =
                 this.getLocalNow().date;
@@ -2666,7 +3002,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // CALCULATE FINAL ACTIVATION SCHEDULE
+    // CALCULATE ACTIVATION SCHEDULE
     // ==================================================
 
     calculateSchedule(
@@ -2687,18 +3023,17 @@ class EmergencyOverride extends HTMLElement {
             );
 
         let startDateTime;
+
         let endDateTime;
 
         switch (intent.method) {
 
-            // ------------------------------------------
-            // IMMEDIATELY UNTIL END OF DAY
-            // ------------------------------------------
-
             case "EOD":
 
                 if (
+
                     intent.activationDate !==
+
                     localNow.date
                 ) {
 
@@ -2718,14 +3053,12 @@ class EmergencyOverride extends HTMLElement {
 
                 break;
 
-            // ------------------------------------------
-            // IMMEDIATELY WITH AN END TIME
-            // ------------------------------------------
-
             case "END_TIME":
 
                 if (
+
                     intent.activationDate !==
+
                     localNow.date
                 ) {
 
@@ -2760,10 +3093,6 @@ class EmergencyOverride extends HTMLElement {
 
                 break;
 
-            // ------------------------------------------
-            // MANUAL SCHEDULING
-            // ------------------------------------------
-
             case "MANUAL":
 
                 startDateTime =
@@ -2781,8 +3110,6 @@ class EmergencyOverride extends HTMLElement {
                 );
         }
 
-        // Validate the calendar dates and time format.
-
         if (
 
             !this.validDateTime(startDateTime) ||
@@ -2794,9 +3121,6 @@ class EmergencyOverride extends HTMLElement {
                 "Enter valid activation dates and times."
             );
         }
-
-        // Prevent ambiguous or nonexistent local times
-        // during daylight saving time transitions.
 
         if (
 
@@ -2819,8 +3143,6 @@ class EmergencyOverride extends HTMLElement {
             );
         }
 
-        // End must occur after start.
-
         if (endDateTime <= startDateTime) {
 
             throw new Error(
@@ -2831,19 +3153,12 @@ class EmergencyOverride extends HTMLElement {
             );
         }
 
-        // End must still be in the future.
-
         if (endDateTime <= localNow.dateTime) {
 
             throw new Error(
                 "The selected end time has already passed."
             );
         }
-
-        // For manual scheduling, permit retaining an
-        // existing start time for an already active
-        // override. Otherwise require a current or
-        // future start time.
 
         if (
 
@@ -2880,6 +3195,56 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
+    // OVERLAPPING OVERRIDE DETECTION
+    // ==================================================
+
+    getOverlappingOverrides(
+        schedule,
+        configuration = this.overrideConfig
+    ) {
+
+        if (!schedule || !configuration) {
+
+            return [];
+        }
+
+        return configuration.overrides.filter(entry => {
+
+            if (
+
+                entry.name === this.selectedOverrideName ||
+
+                entry.workingHours !== true
+            ) {
+
+                return false;
+            }
+
+            // Recurring or unfamiliar schedules cannot
+            // be reliably evaluated by this widget.
+
+            if (
+
+                entry.frequency !== "DontRepeat" ||
+
+                !this.validDateTime(entry.startDateTime) ||
+
+                !this.validDateTime(entry.endDateTime)
+            ) {
+
+                return true;
+            }
+
+            return (
+
+                entry.startDateTime < schedule.endDateTime &&
+
+                entry.endDateTime > schedule.startDateTime
+            );
+        });
+    }
+
+    // ==================================================
     // ACTIVATION SUMMARY
     // ==================================================
 
@@ -2893,7 +3258,10 @@ class EmergencyOverride extends HTMLElement {
 
         this.el("scheduleValidation").textContent = "";
 
+        this.el("overlapWarning").hidden = true;
+
         if (!timezone) {
+
             return false;
         }
 
@@ -2951,10 +3319,33 @@ class EmergencyOverride extends HTMLElement {
             const intent =
                 this.getActivationIntent();
 
-            this.calculateSchedule(
-                intent,
-                timezone
-            );
+            const schedule =
+                this.calculateSchedule(
+                    intent,
+                    timezone
+                );
+
+            const overlaps =
+                this.getOverlappingOverrides(schedule);
+
+            if (overlaps.length) {
+
+                this.el("overlapWarning").hidden = false;
+
+                this.el("overlapWarning").textContent =
+
+                    "Potential overlapping enabled overrides: " +
+
+                    overlaps.map(entry =>
+                        entry.name
+                    ).join(", ") +
+
+                    ". Verify the expected Business Hours routing " +
+
+                    "before proceeding. This widget does not " +
+
+                    "control override precedence.";
+            }
 
             return true;
 
@@ -2968,7 +3359,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // CURRENTLY WITHIN SAVED OVERRIDE SCHEDULE
+    // ACTIVE SCHEDULE DETECTION
     // ==================================================
 
     isWithinSavedSchedule(entry) {
@@ -3011,6 +3402,9 @@ class EmergencyOverride extends HTMLElement {
         const editable =
             this.isEditable(entry);
 
+        const group =
+            this.getSelectedGroup();
+
         const enabled =
 
             this.getRadio("overrideEnabled") ===
@@ -3026,7 +3420,8 @@ class EmergencyOverride extends HTMLElement {
             !selected;
 
         this.el("enabledFields").hidden =
-            !enabled;
+
+            !enabled || !group;
 
         this.el("immediateEndFields").hidden =
             method !== "END_TIME";
@@ -3035,7 +3430,8 @@ class EmergencyOverride extends HTMLElement {
             method !== "MANUAL";
 
         this.el("messageSection").hidden =
-            !needsMessages;
+
+            !needsMessages || !group;
 
         this.el("cancelButton").hidden =
             !selected;
@@ -3055,8 +3451,31 @@ class EmergencyOverride extends HTMLElement {
         this.el("cancelButton").disabled =
             this.busy;
 
-        // Disable configuration fields while busy
-        // or when an unsupported entry is selected.
+        const unsupportedWarning =
+            this.el("unsupportedWarning");
+
+        unsupportedWarning.hidden =
+
+            !selected ||
+
+            (!!group && editable);
+
+        if (selected && !editable) {
+
+            unsupportedWarning.textContent =
+
+                "This override uses an unsupported configuration " +
+
+                "or recurrence. Edit it in Control Hub.";
+
+        } else if (selected && !group) {
+
+            unsupportedWarning.textContent =
+
+                "This override is not mapped in the Desktop Layout. " +
+
+                "It can be disabled but cannot be enabled here.";
+        }
 
         this.shadowRoot.querySelectorAll(
 
@@ -3073,7 +3492,27 @@ class EmergencyOverride extends HTMLElement {
                 !editable;
         });
 
-        // Message editing requires successful GETs.
+        const enableRadio =
+            this.shadowRoot.querySelector(
+
+                'input[name="overrideEnabled"][value="true"]'
+            );
+
+        enableRadio.disabled =
+
+            this.busy ||
+
+            !editable ||
+
+            !group;
+
+        const matchingMessages =
+
+            this.messagesLoaded &&
+
+            !!group &&
+
+            this.loadedMessageGroup === group.key;
 
         for (const language of this.languages) {
 
@@ -3083,7 +3522,7 @@ class EmergencyOverride extends HTMLElement {
 
                 !editable ||
 
-                !this.messagesLoaded;
+                !matchingMessages;
         }
 
         this.el("messagesReviewed").disabled =
@@ -3092,9 +3531,7 @@ class EmergencyOverride extends HTMLElement {
 
             !editable ||
 
-            !this.messagesLoaded;
-
-        // Display warnings when applicable.
+            !matchingMessages;
 
         let futureSchedule = false;
 
@@ -3134,49 +3571,60 @@ class EmergencyOverride extends HTMLElement {
 
             !needsMessages ||
 
-            !this.overrideConfig?.overrides.some(
+            entry?.type !== "NON_WORKING_HOURS" ||
 
-                override =>
-
-                    this.messageOverrideNames.includes(
-                        override.name
-                    ) &&
-
-                    override.type === "NON_WORKING_HOURS" &&
-
-                    this.isWithinSavedSchedule(override)
-            );
+            !this.isWithinSavedSchedule(entry);
 
         let valid =
             selected && editable;
 
+        this.el("messageValidation").textContent = "";
+
         if (valid && enabled) {
 
             valid =
+
+                !!group &&
+
                 this.updateActivationSummary();
 
             if (needsMessages) {
 
                 try {
 
+                    const config =
+                        this.getVariableConfiguration();
+
                     this.validateMessages(
-                        this.getMessages()
+
+                        this.getMessages(),
+
+                        config
                     );
 
                 } catch (error) {
 
                     valid = false;
+
+                    if (
+
+                        this.messagesLoaded ||
+
+                        !this.busy
+                    ) {
+
+                        this.el("messageValidation")
+                            .textContent = error.message;
+                    }
                 }
             }
 
         } else {
 
-            this.el("scheduleValidation").textContent =
-                "";
-        }
+            this.el("scheduleValidation").textContent = "";
 
-        // Disabling an already disabled override
-        // does not require an API update.
+            this.el("overlapWarning").hidden = true;
+        }
 
         if (
 
@@ -3190,32 +3638,28 @@ class EmergencyOverride extends HTMLElement {
             valid = false;
         }
 
+        // Prevent redundant manual updates when
+        // neither the schedule nor messages changed.
+
+        if (
+
+            valid &&
+
+            enabled &&
+
+            method === "MANUAL" &&
+
+            !this.hasUnsavedChanges()
+        ) {
+
+            valid = false;
+        }
+
         this.el("updateButton").disabled =
 
             this.busy ||
 
             !valid;
-
-        if (
-
-            selected &&
-
-            !editable &&
-
-            !this.busy
-        ) {
-
-            this.setOverallStatus(
-
-                "This override uses an unsupported " +
-
-                "configuration or recurrence. " +
-
-                "Edit it in Control Hub.",
-
-                "error"
-            );
-        }
     }
 
     // ==================================================
@@ -3276,9 +3720,6 @@ class EmergencyOverride extends HTMLElement {
         message
     ) {
 
-        // Retain the working Version 8 payload.
-        // Only defaultValue is modified.
-
         return {
 
             organizationId:
@@ -3314,6 +3755,45 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
+    // VERIFY MAPPING HAS NOT CHANGED
+    // ==================================================
+
+    assertMappingUnchanged(config) {
+
+        const current =
+            this.getVariableConfiguration(
+                config.overrideName
+            );
+
+        if (
+
+            this.getMappingSignature(current) !==
+
+            this.getMappingSignature(config)
+        ) {
+
+            throw new Error(
+
+                "The global variable mapping changed during " +
+
+                "the update. Refresh before retrying."
+            );
+        }
+
+        if (
+
+            this.selectedOverrideName !==
+
+            config.overrideName
+        ) {
+
+            throw new Error(
+                "Selected override changed during update."
+            );
+        }
+    }
+
+    // ==================================================
     // PUT GLOBAL VARIABLE
     // ==================================================
 
@@ -3324,8 +3804,24 @@ class EmergencyOverride extends HTMLElement {
         message
     ) {
 
-        const payload =
+        this.assertMappingUnchanged(config);
 
+        if (
+
+            variable.id !== config.variableIds[language] ||
+
+            variable.name !== config.variableNames[language]
+        ) {
+
+            throw new Error(
+
+                "Global variable mapping mismatch. " +
+
+                "Update cancelled."
+            );
+        }
+
+        const payload =
             this.buildVariablePayload(
 
                 config,
@@ -3335,57 +3831,45 @@ class EmergencyOverride extends HTMLElement {
                 message
             );
 
+        const label =
+
+            `[Override Messages: ${config.overrideName}] ` +
+
+            language;
+
         console.log(
 
-            `[Emergency Messages] PUT ${language}`,
+            `${label}: Submitting message update`,
 
             {
 
                 name: payload.name,
 
-                messageLength: message.length,
-
-                payloadKeys: Object.keys(payload)
+                messageLength: message.length
             }
         );
 
-        const response = await fetch(
+        await this.apiRequest(
 
-            this.getVariableUrl(config, language),
+            this.getVariableUrl(
+                config,
+                language
+            ),
 
-            {
+            config.accessToken,
 
-                method: "PUT",
+            "PUT",
 
-                redirect: "error",
+            payload,
 
-                headers:
-                    this.getHeaders(config.accessToken),
-
-                body:
-                    JSON.stringify(payload)
-            }
+            label
         );
-
-        console.log(
-
-            `[Emergency Messages] PUT ${language}`,
-
-            response.status
-        );
-
-        if (!response.ok) {
-
-            throw new Error(
-                this.getApiError(response.status)
-            );
-        }
-
-        // Verify the saved global variable.
 
         const verified =
             await this.fetchVariable(
+
                 config,
+
                 language
             );
 
@@ -3398,9 +3882,6 @@ class EmergencyOverride extends HTMLElement {
                 "but the saved value could not be verified."
             );
         }
-
-        // Confirm that unrelated variable properties
-        // were not changed.
 
         const preservedProperties = [
 
@@ -3438,18 +3919,19 @@ class EmergencyOverride extends HTMLElement {
         }
 
         console.log(
-
-            `[Emergency Messages] ${language}: VERIFIED`
+            `${label}: VERIFIED`
         );
 
         return verified;
     }
 
     // ==================================================
-    // PREFLIGHT GLOBAL VARIABLE VALIDATION
+    // PREFLIGHT MESSAGE VALIDATION
     // ==================================================
 
     async preflightMessages(config) {
+
+        this.assertMappingUnchanged(config);
 
         const current =
             await Promise.all(
@@ -3480,7 +3962,7 @@ class EmergencyOverride extends HTMLElement {
 
             throw new Error(
 
-                "Emergency announcements changed since loading: " +
+                "Override announcements changed since loading: " +
 
                 changed.map(language =>
 
@@ -3504,7 +3986,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // SAVE AND VERIFY EMERGENCY MESSAGES
+    // SAVE SELECTED MESSAGE GROUP
     // ==================================================
 
     async saveMessages(
@@ -3518,12 +4000,9 @@ class EmergencyOverride extends HTMLElement {
 
         let unchanged = 0;
 
-        // Save only modified messages.
-        //
-        // Process sequentially so that a failed
-        // update prevents subsequent PUT requests.
-
         for (const language of this.languages) {
+
+            this.assertMappingUnchanged(config);
 
             const current =
                 currentVariables[language];
@@ -3556,17 +4035,43 @@ class EmergencyOverride extends HTMLElement {
 
             try {
 
+                // Recheck the individual variable
+                // immediately before its PUT.
+
+                const latest =
+                    await this.fetchVariable(
+
+                        config,
+
+                        language
+                    );
+
+                if (
+
+                    this.variableChanged(
+                        current,
+                        latest
+                    )
+                ) {
+
+                    throw new Error(
+
+                        "Announcement changed during the update. " +
+
+                        "Refresh before retrying."
+                    );
+                }
+
                 progress.messageWriteAttempted = true;
 
                 const verified =
-
                     await this.putVariable(
 
                         config,
 
                         language,
 
-                        current,
+                        latest,
 
                         message
                     );
@@ -3611,11 +4116,8 @@ class EmergencyOverride extends HTMLElement {
             }
         }
 
-        // Verify all three messages again, including
-        // announcements that were not modified.
-
         this.setOverallStatus(
-            "Verifying all emergency announcements..."
+            "Verifying all override announcements..."
         );
 
         await this.verifyMessages(
@@ -3638,7 +4140,7 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // VERIFY ALL EMERGENCY MESSAGES
+    // VERIFY ALL THREE SELECTED MESSAGES
     // ==================================================
 
     async verifyMessages(
@@ -3646,6 +4148,8 @@ class EmergencyOverride extends HTMLElement {
         messages,
         expectedVariables
     ) {
+
+        this.assertMappingUnchanged(config);
 
         const results =
             await Promise.all(
@@ -3659,9 +4163,14 @@ class EmergencyOverride extends HTMLElement {
                 )
             );
 
-        for (let index = 0;
-             index < this.languages.length;
-             index++) {
+        for (
+
+            let index = 0;
+
+            index < this.languages.length;
+
+            index++
+        ) {
 
             const language =
                 this.languages[index];
@@ -3718,7 +4227,10 @@ class EmergencyOverride extends HTMLElement {
         }
 
         console.log(
-            "[Emergency Messages] All announcements verified"
+
+            `[Override Messages: ${config.overrideName}] ` +
+
+            "All announcements verified"
         );
     }
 
@@ -3732,6 +4244,22 @@ class EmergencyOverride extends HTMLElement {
         intent,
         schedule
     ) {
+
+        const matches =
+            fresh.overrides.filter(
+
+                entry => entry.name === selectedName
+            );
+
+        if (matches.length !== 1) {
+
+            throw new Error(
+
+                "The selected override no longer exists " +
+
+                "or is not unique."
+            );
+        }
 
         return {
 
@@ -3751,15 +4279,10 @@ class EmergencyOverride extends HTMLElement {
 
                 fresh.overrides.map(entry => {
 
-                    // Preserve every unrelated entry.
-
                     if (entry.name !== selectedName) {
 
                         return entry;
                     }
-
-                    // Disabling changes only workingHours.
-                    // Preserve type, schedule and frequency.
 
                     if (!intent.workingHours) {
 
@@ -3770,9 +4293,6 @@ class EmergencyOverride extends HTMLElement {
                             workingHours: false
                         };
                     }
-
-                    // Enabling updates status, type
-                    // and activation schedule.
 
                     return {
 
@@ -3799,38 +4319,18 @@ class EmergencyOverride extends HTMLElement {
 
     async putOverride(config, payload) {
 
-        const response = await fetch(config.url, {
+        await this.apiRequest(
 
-            method: "PUT",
+            config.url,
 
-            redirect: "error",
+            config.accessToken,
 
-            headers:
-                this.getHeaders(config.accessToken),
+            "PUT",
 
-            body:
-                JSON.stringify(payload)
-        });
+            payload,
 
-        console.log(
-
-            "[Override Configuration] PUT",
-
-            response.status
+            "[Override Configuration]"
         );
-
-        if (!response.ok) {
-
-            throw new Error(
-
-                "Override update failed. " +
-
-                this.getApiError(response.status)
-            );
-        }
-
-        // Retrieve the stored configuration
-        // after submitting the PUT.
 
         const verified =
             await this.fetchOverride(config);
@@ -3853,13 +4353,12 @@ class EmergencyOverride extends HTMLElement {
                 verified.overrides
         };
 
-        // Verify the complete parent configuration,
-        // including unrelated override entries.
-
         if (
 
             !this.configurationsEqual(
+
                 payload,
+
                 actual
             )
         ) {
@@ -3880,13 +4379,14 @@ class EmergencyOverride extends HTMLElement {
     }
 
     // ==================================================
-    // CONFIRMATION MESSAGE
+    // BUILD CONFIRMATION MESSAGE
     // ==================================================
 
     buildConfirmation(
         selectedName,
         intent,
-        needsMessages
+        needsMessages,
+        schedule
     ) {
 
         if (!intent.workingHours) {
@@ -3948,15 +4448,33 @@ class EmergencyOverride extends HTMLElement {
 
             confirmation +=
 
-                "Modified emergency announcements will be " +
+                `Only the ${selectedName} announcements ` +
 
-                "saved immediately and all three announcements " +
+                "will be updated.\n\n" +
 
-                "will be verified before the override is updated.\n\n" +
+                "Modified announcements will be saved immediately " +
 
-                "Announcement changes may affect other calls " +
+                "and all three announcements will be verified " +
 
-                "using these shared global variables.\n\n";
+                "before the override configuration is updated.\n\n";
+        }
+
+        const overlaps =
+            this.getOverlappingOverrides(schedule);
+
+        if (overlaps.length) {
+
+            confirmation +=
+
+                "WARNING: Potential overlapping overrides: " +
+
+                overlaps.map(entry =>
+                    entry.name
+                ).join(", ") +
+
+                ". Override precedence is determined by " +
+
+                "Webex Contact Center.\n\n";
         }
 
         confirmation +=
@@ -4014,6 +4532,10 @@ class EmergencyOverride extends HTMLElement {
 
         let messages;
 
+        let variableConnection;
+
+        let initialSchedule;
+
         // ----------------------------------------------
         // STEP 1 - VALIDATE USER INPUT
         // ----------------------------------------------
@@ -4025,20 +4547,31 @@ class EmergencyOverride extends HTMLElement {
 
             if (intent.workingHours) {
 
-                this.calculateSchedule(
+                initialSchedule =
+                    this.calculateSchedule(
 
-                    intent,
+                        intent,
 
-                    originalConfig.timezone
-                );
+                        originalConfig.timezone
+                    );
             }
 
             if (needsMessages) {
 
+                variableConnection =
+                    this.getVariableConfiguration(
+                        selectedName
+                    );
+
                 messages =
                     this.getMessages();
 
-                this.validateMessages(messages);
+                this.validateMessages(
+
+                    messages,
+
+                    variableConnection
+                );
             }
 
         } catch (error) {
@@ -4067,7 +4600,9 @@ class EmergencyOverride extends HTMLElement {
 
                     intent,
 
-                    needsMessages
+                    needsMessages,
+
+                    initialSchedule
                 )
             )
         ) {
@@ -4117,7 +4652,6 @@ class EmergencyOverride extends HTMLElement {
                 this.getOverrideConfiguration();
 
             let freshOverride =
-
                 await this.fetchOverride(
                     overrideConnection
                 );
@@ -4140,33 +4674,44 @@ class EmergencyOverride extends HTMLElement {
                 );
             }
 
-            let variableConnection;
-
             let currentVariables;
 
             // ------------------------------------------
-            // STEP 4 - PREFLIGHT EMERGENCY MESSAGES
+            // STEP 4 - PREFLIGHT SELECTED MESSAGE GROUP
             // ------------------------------------------
 
             if (needsMessages) {
 
                 this.setOverallStatus(
 
-                    "Checking current emergency announcements..."
+                    `Checking ${selectedName} announcements...`
                 );
 
-                variableConnection =
-                    this.getVariableConfiguration();
+                if (
+
+                    variableConnection.orgId !==
+                        overrideConnection.orgId ||
+
+                    variableConnection.dataCenter !==
+                        overrideConnection.dataCenter
+                ) {
+
+                    throw new Error(
+
+                        "Override and global variable API " +
+
+                        "connections do not match."
+                    );
+                }
 
                 currentVariables =
-
                     await this.preflightMessages(
                         variableConnection
                     );
             }
 
-            // Revalidate the schedule before making
-            // any global variable changes.
+            // Revalidate the schedule before changing
+            // any global variables.
 
             if (intent.workingHours) {
 
@@ -4186,11 +4731,10 @@ class EmergencyOverride extends HTMLElement {
 
                 this.setOverallStatus(
 
-                    "Saving and verifying emergency announcements..."
+                    `Saving and verifying ${selectedName} announcements...`
                 );
 
                 messageResult =
-
                     await this.saveMessages(
 
                         variableConnection,
@@ -4204,7 +4748,32 @@ class EmergencyOverride extends HTMLElement {
             }
 
             // ------------------------------------------
-            // STEP 6 - RECHECK OVERRIDE CONFIGURATION
+            // STEP 6 - FINAL MESSAGE VERIFICATION
+            // ------------------------------------------
+
+            if (needsMessages) {
+
+                progress.messagesVerified = false;
+
+                this.setOverallStatus(
+
+                    "Performing final announcement verification..."
+                );
+
+                await this.verifyMessages(
+
+                    variableConnection,
+
+                    messages,
+
+                    currentVariables
+                );
+
+                progress.messagesVerified = true;
+            }
+
+            // ------------------------------------------
+            // STEP 7 - RECHECK OVERRIDE CONFIGURATION
             // ------------------------------------------
 
             this.setOverallStatus(
@@ -4213,7 +4782,6 @@ class EmergencyOverride extends HTMLElement {
             );
 
             freshOverride =
-
                 await this.fetchOverride(
                     overrideConnection
                 );
@@ -4237,35 +4805,8 @@ class EmergencyOverride extends HTMLElement {
             }
 
             // ------------------------------------------
-            // STEP 7 - FINAL MESSAGE VERIFICATION
-            // ------------------------------------------
-
-            if (needsMessages) {
-
-                this.setOverallStatus(
-
-                    "Performing final announcement verification..."
-                );
-
-                await this.verifyMessages(
-
-                    variableConnection,
-
-                    messages,
-
-                    currentVariables
-                );
-
-                progress.messagesVerified = true;
-            }
-
-            // ------------------------------------------
             // STEP 8 - CALCULATE FINAL TIMESTAMPS
             // ------------------------------------------
-
-            // Immediate activation timestamps are
-            // calculated only after message updates
-            // and verification are complete.
 
             const schedule =
 
@@ -4281,7 +4822,6 @@ class EmergencyOverride extends HTMLElement {
                     : null;
 
             const payload =
-
                 this.buildOverridePayload(
 
                     freshOverride,
@@ -4293,20 +4833,36 @@ class EmergencyOverride extends HTMLElement {
                     schedule
                 );
 
-            // Final safeguard:
-            // Never submit an Emergency Force Closed
-            // override without verified announcements.
+            // Final mapping and connection safeguards.
+
+            if (needsMessages) {
+
+                this.assertMappingUnchanged(
+                    variableConnection
+                );
+
+                if (!progress.messagesVerified) {
+
+                    throw new Error(
+
+                        "Override announcements have not been verified."
+                    );
+                }
+            }
+
+            const latestConnection =
+                this.getOverrideConfiguration();
 
             if (
 
-                needsMessages &&
+                latestConnection.url !==
 
-                !progress.messagesVerified
+                overrideConnection.url
             ) {
 
                 throw new Error(
 
-                    "Emergency announcements have not been verified."
+                    "Override API connection changed during update."
                 );
             }
 
@@ -4337,6 +4893,9 @@ class EmergencyOverride extends HTMLElement {
                     activationMethod:
                         intent.method,
 
+                    messageGroup:
+                        variableConnection?.groupKey,
+
                     schedule,
 
                     messagesVerified:
@@ -4347,10 +4906,9 @@ class EmergencyOverride extends HTMLElement {
             progress.overrideWriteAttempted = true;
 
             const verified =
-
                 await this.putOverride(
 
-                    overrideConnection,
+                    latestConnection,
 
                     payload
                 );
@@ -4371,9 +4929,6 @@ class EmergencyOverride extends HTMLElement {
                 selectedName
             );
 
-            // Restore verified messages without
-            // performing unnecessary additional GETs.
-
             if (needsMessages) {
 
                 this.variables =
@@ -4381,11 +4936,24 @@ class EmergencyOverride extends HTMLElement {
 
                 this.messagesLoaded = true;
 
+                this.loadedMessageGroup =
+                    variableConnection.groupKey;
+
+                this.loadedMappingSignature =
+                    this.getMappingSignature(
+                        variableConnection
+                    );
+
                 for (const language of this.languages) {
 
                     this.el(`message${language}`).value =
 
                         this.variables[language].defaultValue ?? "";
+
+                    this.el(`variableName${language}`)
+                        .textContent =
+
+                            variableConnection.variableNames[language];
 
                     this.updateCounter(language);
 
@@ -4403,14 +4971,14 @@ class EmergencyOverride extends HTMLElement {
 
                     "messageLoadStatus",
 
-                    "All emergency announcements verified.",
+                    `All ${selectedName} announcements verified.`,
 
                     "success"
                 );
             }
 
-            // Display the verified saved schedule after
-            // updating instead of proposing a new
+            // After saving, display the verified
+            // schedule rather than proposing another
             // immediate activation.
 
             if (intent.workingHours) {
@@ -4421,10 +4989,10 @@ class EmergencyOverride extends HTMLElement {
 
                     "MANUAL"
                 );
-
-                this.initialDraft =
-                    this.captureFormState();
             }
+
+            this.initialDraft =
+                this.captureFormState();
 
             this.resetReview();
 
@@ -4458,7 +5026,9 @@ class EmergencyOverride extends HTMLElement {
 
                     successMessage +=
 
-                        ` Announcements: ${messageResult.updated} updated, ` +
+                        ` ${selectedName} announcements: ` +
+
+                        `${messageResult.updated} updated, ` +
 
                         `${messageResult.unchanged} unchanged.`;
                 }
@@ -4473,7 +5043,7 @@ class EmergencyOverride extends HTMLElement {
 
             console.log(
 
-                "[Emergency Override V10] Update completed",
+                "[Emergency Override V11] Update completed",
 
                 progress
             );
@@ -4486,7 +5056,7 @@ class EmergencyOverride extends HTMLElement {
 
             console.error(
 
-                "[Emergency Override V10] Update failed",
+                "[Emergency Override V11] Update failed",
 
                 {
 
@@ -4497,7 +5067,7 @@ class EmergencyOverride extends HTMLElement {
             );
 
             let failureMessage =
-                error.message;
+                error.message || "Update failed.";
 
             if (!progress.overrideWriteAttempted) {
 
@@ -4509,20 +5079,28 @@ class EmergencyOverride extends HTMLElement {
 
                 failureMessage +=
 
-                    " The override update was submitted but " +
+                    " The override update was attempted but " +
 
                     "could not be verified. Check the saved " +
 
                     "configuration before retrying.";
+
+            } else {
+
+                failureMessage +=
+
+                    " The override update was verified, but " +
+
+                    "a subsequent interface operation failed.";
             }
 
             if (progress.messageWriteAttempted) {
 
                 failureMessage +=
 
-                    " One or more announcement changes may " +
+                    ` One or more ${selectedName} announcement ` +
 
-                    "already have been saved.";
+                    "changes may already have been saved.";
 
                 if (progress.messagesUpdated > 0) {
 
@@ -4538,22 +5116,22 @@ class EmergencyOverride extends HTMLElement {
 
                 failureMessage +=
 
-                    " All three announcements passed verification " +
+                    " All three selected announcements passed " +
 
-                    "at an earlier step in this update.";
+                    "verification during this update.";
             }
 
             failureMessage +=
 
                 " Refresh to retrieve the current configuration.";
 
-            // Force a refresh after an unsuccessful
-            // coordinated update. Do not permit retry
-            // against stale configuration.
-
             this.overrideConfig = null;
 
             this.messagesLoaded = false;
+
+            this.loadedMessageGroup = null;
+
+            this.loadedMappingSignature = null;
 
             this.resetReview();
 
@@ -4592,6 +5170,6 @@ if (!customElements.get("emergency-override")) {
 
     console.log(
 
-        "[Emergency Override V10] Component registered"
+        "[Emergency Override V11] Component registered"
     );
 }
