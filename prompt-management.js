@@ -1709,7 +1709,7 @@
         // CALCULATE OVERRIDE SCHEDULE
         // ==================================================
 
-        buildOverride(now = new Date()) {
+            buildOverride(now = new Date()) {
 
             if (this.messagesOnly()) {
                 throw new Error(
@@ -1717,10 +1717,6 @@
                 );
             }
 
-            if (this.messagesOnly()) {
-                return false;
-            }
-            
             const s = this.schedule;
 
             const original = this.currentOverride();
@@ -2275,6 +2271,10 @@
                 )
             ) {
                 return true;
+            }
+
+            if (this.messagesOnly()) {
+                return false;
             }
 
             const s = this.schedule;
@@ -4342,7 +4342,7 @@
 
             this.el("refresh").disabled = this.busy;
         }
-
+    }
     // ==================================================
     // REGISTER CUSTOM WEB COMPONENT
     // ==================================================
