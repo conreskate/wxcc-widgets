@@ -1478,21 +1478,151 @@
             }
         }
 
+        messagesOnly() {
+
+            return (
+                this.tab === "overrides" &&
+                this.schedule?.enabled === true &&
+                this.schedule.mode === "messages"
+            );
+        }
+
         needsMessages() {
 
             return (
                 this.tab === "overrides" &&
-
-                this.supportedOverride(
-                    this.currentOverride()
-                ) &&
-
+                this.supportedOverride(this.currentOverride()) &&
                 this.schedule?.enabled &&
-
-                this.schedule.type === FORCE_CLOSED &&
-
-                !!this.overrideGroup()
+                !!this.overrideGroup() &&
+                (
+                    this.messagesOnly() ||
+                    this.schedule.type === FORCE_CLOSED
+                )
             );
+        }
+
+        // ==================================================
+        // SAVE OVERRIDE MESSAGES ONLY
+        // ==================================================
+
+        async saveMessagesOnly() {
+
+            if (
+                this.busy ||
+                this.blocked ||
+                !this.messagesOnly()
+            ) {
+                return;
+            }
+
+            try {
+
+                this.ensurePromptSettingsUnchanged();
+
+                if (
+                    !this.needsMessages() ||
+                    !this.messagesLoaded ||
+                    !this.records.length
+                ) {
+                    throw new Error(
+                        "Load the override messages before saving."
+                    );
+                }
+
+                if (
+                    this.records.some(
+                        r => r.value.length > MAX_LENGTH
+                    )
+                ) {
+                    throw new Error(
+                        "A message exceeds 256 characters."
+                    );
+                }
+
+                if (
+                    !this.records.some(
+                        r => r.value !== r.original.defaultValue
+                    )
+                ) {
+                    this.setStatus("No message changes to save.");
+                    return;
+                }
+
+            } catch (error) {
+
+                this.setStatus(error.message, "error");
+
+                return;
+            }
+
+            if (!window.confirm(
+
+                'Save messages for "' + this.selected + '" only? ' +
+
+                "No override activation, deactivation, type, " +
+                "or schedule change will be submitted. " +
+
+                "Changed messages may be used by live calls immediately."
+
+            )) {
+                return;
+            }
+
+            await this.run(async () => {
+
+                try {
+
+                    const config = this.configuration();
+
+                    this.ensurePromptSettingsUnchanged();
+
+                    this.setStatus(
+                        "Checking current message configuration..."
+                    );
+
+                    const fresh =
+                        await this.freshVariables(config);
+
+                    this.ensurePromptSettingsUnchanged();
+
+                    this.setStatus(
+                        "Saving and verifying messages..."
+                    );
+
+                    // Only CAD variable API calls are made.
+
+                    const updated =
+                        await this.saveMessages(config, fresh);
+
+                    this.setStatus(
+
+                        "Messages verified. " +
+
+                        updated +
+
+                        " updated, " +
+
+                        (this.records.length - updated) +
+
+                        " unchanged. No override update was sent.",
+
+                        "success"
+                    );
+
+                } catch (error) {
+
+                    this.blocked = true;
+
+                    throw new Error(
+
+                        error.message +
+
+                        " No override update was sent. " +
+
+                        "Refresh to retrieve stored values."
+                    );
+                }
+            });
         }
 
         // ==================================================
@@ -1581,6 +1711,16 @@
 
         buildOverride(now = new Date()) {
 
+            if (this.messagesOnly()) {
+                throw new Error(
+                    "Message-only mode must not modify the native override."
+                );
+            }
+
+            if (this.messagesOnly()) {
+                return false;
+            }
+            
             const s = this.schedule;
 
             const original = this.currentOverride();
@@ -1744,6 +1884,13 @@
                 return;
             }
 
+            // Message-only submissions must never reach
+            // the native override update workflow.
+
+            if (this.messagesOnly()) {
+                return this.saveMessagesOnly();
+            }
+            
             const isOverride =
                 this.tab === "overrides";
 
@@ -3588,176 +3735,225 @@
             // OVERRIDE TYPE AND ACTIVATION METHOD
             // ==================================================
 
-            details.insertAdjacentHTML(
-                "beforeend",
-                `
+                        details.insertAdjacentHTML("beforeend", `
 
-                    <div class="field">
+                <div class="field">
 
-                        <label for="type">
-                            Override type
-                        </label>
+                    <label for="type">Override type</label>
 
-                        <select id="type">
+                    <select id="type">
 
-                            <option value="NON_WORKING_HOURS">
-                                Force Closed
-                            </option>
+                        <option value="NON_WORKING_HOURS">
+                            Force Closed
+                        </option>
 
-                            <option value="WORKING_HOURS">
-                                Force Open
-                            </option>
+                        <option value="WORKING_HOURS">
+                            Force Open
+                        </option>
 
-                        </select>
+                    </select>
 
-                    </div>
+                </div>
 
-                    <div class="field">
+                <div class="field">
 
-                        <h3>Activation</h3>
+                    <h3>Activation</h3>
 
-                        <label class="radio">
+                    <label class="radio">
+                        <input type="radio" name="mode" value="today">
+                        Activate immediately until the end of the day
+                    </label>
 
-                            <input
-                                type="radio"
-                                name="mode"
-                                value="today"
-                            >
+                    <label class="radio">
+                        <input type="radio" name="mode" value="endtime">
+                        Activate immediately with an end time
+                    </label>
 
-                            Activate immediately until the end of the day
+                    <label class="radio">
+                        <input type="radio" name="mode" value="manual">
+                        Schedule activation manually
+                    </label>
 
-                        </label>
+                    <label class="radio">
+                        <input type="radio" name="mode" value="messages">
+                        Do not activate; update messages only.
+                    </label>
 
-                        <label class="radio">
+                    <p class="note" id="zone"></p>
 
-                            <input
-                                type="radio"
-                                name="mode"
-                                value="endtime"
-                            >
+                    <div id="schedule-fields"></div>
 
-                            Activate immediately with an end time
+                </div>
 
-                        </label>
-
-                        <label class="radio">
-
-                            <input
-                                type="radio"
-                                name="mode"
-                                value="manual"
-                            >
-
-                            Schedule activation manually
-
-                        </label>
-
-                        <p class="note" id="zone"></p>
-
-                        <div id="schedule-fields"></div>
-
-                    </div>
-
-                `
-            );
+            `);
 
             this.el("zone").textContent =
+                "Time zone: " + this.overrideCollection.timezone;
 
-                "Time zone: " +
-
-                this.overrideCollection.timezone;
+            this.el("zone").hidden =
+                this.messagesOnly();
 
             this.el("type").value = s.type;
 
-            this.el("type").addEventListener(
-                "change",
-                e => {
+            this.el("type").addEventListener("change", e => {
 
-                    if (
+                if (this.messagesOnly()) {
 
-                        this.records.some(
-                            r =>
-                                r.value !==
-                                r.original.defaultValue
-                        ) &&
+                    e.target.value = s.type;
 
-                        !this.discardOK()
-                    ) {
-
-                        e.target.value = s.type;
-
-                        return;
-                    }
-
-                    s.type = e.target.value;
-
-                    this.reviewed = false;
-
-                    this.records = [];
-
-                    this.messagesLoaded = false;
-
-                    if (this.needsMessages()) {
-
-                        this.run(async () => {
-
-                            await this.loadMessages(
-                                this.overrideGroup()
-                            );
-
-                            this.setStatus("");
-                        });
-
-                    } else {
-
-                        this.setStatus("");
-
-                        this.renderContent();
-                    }
+                    return;
                 }
-            );
 
-            this.bindRadio(
+                if (
+                    this.records.some(
+                        r => r.value !== r.original.defaultValue
+                    ) &&
+                    !this.discardOK()
+                ) {
 
-                "mode",
+                    e.target.value = s.type;
 
-                s.mode,
+                    return;
+                }
 
-                value => {
+                s.type = e.target.value;
 
-                    s.mode = value;
+                this.reviewed = false;
+                this.records = [];
+                this.messagesLoaded = false;
 
-                    if (
-                        value === "manual" &&
-                        !o.workingHours
-                    ) {
+                if (this.needsMessages()) {
 
-                        const minute = localMinute(
-                            new Date(),
-                            this.overrideCollection.timezone
+                    this.run(async () => {
+
+                        await this.loadMessages(
+                            this.overrideGroup()
                         );
 
-                        s.start = minute;
+                        this.setStatus("");
+                    });
 
-                        s.end =
-                            minute.slice(0, 10) +
-                            "T23:59";
+                } else {
+
+                    this.setStatus("");
+                    this.renderContent();
+                }
+            });
+
+            // ==============================================
+            // ACTIVATION MODE
+            // ==============================================
+
+            this.bindRadio("mode", s.mode, async value => {
+
+                if (this.busy || value === s.mode) {
+                    return;
+                }
+
+                const willNeedMessages =
+
+                    value === "messages" ||
+
+                    s.type === FORCE_CLOSED;
+
+                // Protect unsaved messages when switching
+                // to an activation mode that does not use them.
+
+                if (
+
+                    !willNeedMessages &&
+
+                    this.records.some(
+                        r => r.value !== r.original.defaultValue
+                    ) &&
+
+                    !this.discardOK()
+
+                ) {
+
+                    this.renderContent();
+
+                    return;
+                }
+
+                const wasMessagesOnly =
+                    this.messagesOnly();
+
+                s.mode = value;
+
+                if (
+                    wasMessagesOnly ||
+                    this.messagesOnly()
+                ) {
+                    this.reviewed = false;
+                }
+
+                if (
+                    value === "manual" &&
+                    !o.workingHours
+                ) {
+
+                    const minute = localMinute(
+                        new Date(),
+                        this.overrideCollection.timezone
+                    );
+
+                    s.start = minute;
+
+                    s.end =
+                        minute.slice(0, 10) + "T23:59";
+                }
+
+                if (
+                    this.needsMessages() &&
+                    !this.messagesLoaded
+                ) {
+
+                    await this.run(async () => {
+
+                        await this.loadMessages(
+                            this.overrideGroup()
+                        );
+
+                        this.setStatus("");
+                    });
+
+                } else {
+
+                    if (!this.needsMessages()) {
+
+                        this.records = [];
+                        this.messagesLoaded = false;
+                        this.reviewed = false;
                     }
 
                     this.setStatus("");
-
                     this.renderContent();
                 }
-            );
+            });
 
-            // ==================================================
-            // CONDITIONAL SCHEDULER FIELDS
-            // ==================================================
+            // ==============================================
+            // CONDITIONAL SCHEDULE FIELDS
+            // ==============================================
 
             const fields =
                 this.el("schedule-fields");
 
-            if (s.mode === "endtime") {
+            if (this.messagesOnly()) {
+
+                fields.innerHTML = `
+
+                    <p class="note">
+
+                        Only the global variable messages will be saved.
+                        The existing override status, type and schedule
+                        will not be changed.
+
+                    </p>
+
+                `;
+
+            } else if (s.mode === "endtime") {
 
                 fields.innerHTML = `
 
@@ -3765,10 +3961,7 @@
                         End time today
                     </label>
 
-                    <input
-                        type="time"
-                        id="endTime"
-                    >
+                    <input type="time" id="endTime">
 
                 `;
 
@@ -3814,17 +4007,9 @@
 
                 `;
 
-                this.bindValue(
-                    "start",
-                    s,
-                    "start"
-                );
+                this.bindValue("start", s, "start");
 
-                this.bindValue(
-                    "end",
-                    s,
-                    "end"
-                );
+                this.bindValue("end", s, "end");
 
             } else {
 
@@ -3840,50 +4025,79 @@
                 `;
             }
 
-            // ==================================================
+            // ==============================================
             // OTHER ENABLED OVERRIDES
-            // ==================================================
+            // ==============================================
 
-            const others =
-                this.overrideCollection.overrides.filter(
+            if (!this.messagesOnly()) {
 
-                    x =>
+                const others =
+                    this.overrideCollection.overrides.filter(
 
-                        x.name !== this.selected &&
+                        x =>
 
-                        x.workingHours === true
-                );
+                            x.name !== this.selected &&
 
-            if (others.length) {
+                            x.workingHours === true
+                    );
 
-                const p =
-                    document.createElement("p");
+                if (others.length) {
 
-                p.className = "note";
+                    const p =
+                        document.createElement("p");
 
-                p.textContent =
+                    p.className = "note";
 
-                    "Other enabled overrides: " +
+                    p.textContent =
 
-                    others.map(
-                        x => x.name
-                    ).join(", ") +
+                        "Other enabled overrides: " +
 
-                    ". Check for schedule overlaps; routing " +
-                    "precedence is determined by Webex.";
+                        others.map(
+                            x => x.name
+                        ).join(", ") +
 
-                details.append(p);
+                        ". Check for schedule overlaps; routing " +
+                        "precedence is determined by Webex.";
+
+                    details.append(p);
+                }
             }
 
-            // ==================================================
-            // FORCE CLOSED MESSAGE REVIEW
-            // ==================================================
+            // ==============================================
+            // OVERRIDE MESSAGES
+            // ==============================================
 
             if (this.needsMessages()) {
 
-                details.insertAdjacentHTML(
-                    "beforeend",
-                    `
+                if (this.messagesOnly()) {
+
+                    details.insertAdjacentHTML("beforeend", `
+
+                        <section class="panel">
+
+                            <h2>Override Messages</h2>
+
+                            <p class="note">
+
+                                Messages are stored immediately
+                                and may be used by live calls.
+
+                            </p>
+
+                            <div id="messages"></div>
+
+                        </section>
+
+                    `);
+
+                    this.renderMessages();
+
+                } else {
+
+                    // Actual Force Closed activation
+                    // still requires message review.
+
+                    details.insertAdjacentHTML("beforeend", `
 
                         <section class="panel">
 
@@ -3913,26 +4127,23 @@
 
                         </section>
 
-                    `
-                );
+                    `);
 
-                this.renderMessages();
+                    this.renderMessages();
 
-                this.el("reviewed").checked =
-                    this.reviewed;
+                    this.el("reviewed").checked =
+                        this.reviewed;
 
-                this.el("reviewed").addEventListener(
+                    this.el("reviewed").addEventListener(
+                        "change",
+                        e => {
 
-                    "change",
+                            this.reviewed = e.target.checked;
 
-                    e => {
-
-                        this.reviewed =
-                            e.target.checked;
-
-                        this.sync();
-                    }
-                );
+                            this.sync();
+                        }
+                    );
+                }
             }
         }
 
@@ -3988,7 +4199,7 @@
         // SYNCHRONIZE BUTTON AND CONTROL STATES
         // ==================================================
 
-        sync() {
+                sync() {
 
             if (!this.el("save")) {
                 return;
@@ -3996,6 +4207,9 @@
 
             const override =
                 this.tab === "overrides";
+
+            const only =
+                this.messagesOnly();
 
             this.shadowRoot
                 .querySelectorAll(
@@ -4016,27 +4230,49 @@
                         this.currentOverride()
                     );
 
-                ready =
-                    ready && supported;
+                ready = ready && supported;
 
                 if (ready && this.schedule.enabled) {
 
-                    try {
-
-                        ready =
-                            !!this.overrideGroup();
-
-                    } catch (_) {
-
-                        ready = false;
-                    }
+                    ready = !!this.overrideGroup();
                 }
 
-                if (ready && this.needsMessages()) {
+                if (only) {
+
+                    // Saving messages only requires a changed
+                    // message, not an activation schedule or review.
 
                     ready =
+
+                        ready &&
+
                         this.messagesLoaded &&
+
+                        this.records.some(
+
+                            r => r.value !==
+                                r.original.defaultValue
+                        );
+
+                } else if (
+                    ready &&
+                    this.needsMessages()
+                ) {
+
+                    ready =
+
+                        this.messagesLoaded &&
+
                         this.reviewed;
+                }
+
+                if (this.el("type")) {
+
+                    this.el("type").disabled =
+
+                        this.busy ||
+
+                        only;
                 }
 
                 if (this.el("reviewed")) {
@@ -4057,7 +4293,11 @@
 
                         ? "Working..."
 
-                        : "Save Override";
+                        : only
+
+                            ? "Save Messages"
+
+                            : "Save Override";
 
             } else {
 
@@ -4098,13 +4338,10 @@
                     !this.closureGroups().length;
             }
 
-            this.el("save").disabled =
-                !ready;
+            this.el("save").disabled = !ready;
 
-            this.el("refresh").disabled =
-                this.busy;
+            this.el("refresh").disabled = this.busy;
         }
-    }
 
     // ==================================================
     // REGISTER CUSTOM WEB COMPONENT
