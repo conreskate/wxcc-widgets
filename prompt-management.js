@@ -3271,37 +3271,91 @@
             details.innerHTML =
                 '<div class="current" id="current"></div>';
 
-            const current = this.el("current");
+                const current = this.el("current");
 
-            current.textContent =
+            // ==============================================
+            // FORMAT OVERRIDE SCHEDULE
+            // ==============================================
 
-                "Current status: " +
+            const formatLocal = value => {
 
-                (
-                    o.workingHours === true
-                        ? "Enabled"
-                        : o.workingHours === false
-                            ? "Disabled"
-                            : "Unknown"
-                ) +
+                if (
+                    typeof value !== "string" ||
+                    !DATE_TIME.test(value)
+                ) {
+                    return null;
+                }
 
-                " · " +
+                // Preserve the local time returned by Webex.
+                // UTC is used for formatting only.
 
-                (
-                    o.type === FORCE_CLOSED
-                        ? "Force Closed"
-                        : o.type === FORCE_OPEN
-                            ? "Force Open"
-                            : o.type
-                ) +
+                const date = new Date(value + ":00Z");
 
-                "\n" +
+                if (
+                    !Number.isFinite(date.getTime()) ||
+                    date.toISOString().slice(0, 16) !== value
+                ) {
+                    return null;
+                }
 
-                o.startDateTime +
+                return {
 
-                " – " +
+                    date: new Intl.DateTimeFormat("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        timeZone: "UTC"
+                    }).format(date),
 
-                o.endDateTime +
+                    time: new Intl.DateTimeFormat("en-US", {
+                        hour: "numeric",
+                        minute: "2-digit",
+                        hour12: true,
+                        timeZone: "UTC"
+                    }).format(date)
+                };
+            };
+
+            const start = formatLocal(o.startDateTime);
+
+            const end = formatLocal(o.endDateTime);
+
+            let scheduleText;
+
+            if (start && end) {
+
+                scheduleText =
+
+                    start.date +
+
+                    " " +
+
+                    start.time +
+
+                    " to " +
+
+                    (
+                        start.date === end.date
+
+                            ? ""
+
+                            : end.date + " "
+                    ) +
+
+                    end.time;
+
+            } else {
+
+                scheduleText =
+
+                    (o.startDateTime ?? "Unavailable") +
+
+                    " to " +
+
+                    (o.endDateTime ?? "Unavailable");
+            }
+
+            scheduleText +=
 
                 " (" +
 
@@ -3309,8 +3363,87 @@
 
                 ")";
 
-            current.style.whiteSpace =
-                "pre-line";
+            // ==============================================
+            // CURRENT STATUS
+            // ==============================================
+
+            const statusRow =
+                document.createElement("div");
+
+            const statusValue =
+                document.createElement("strong");
+
+            statusValue.textContent =
+
+                o.workingHours === true
+
+                    ? "Enabled"
+
+                    : o.workingHours === false
+
+                        ? "Disabled"
+
+                        : "Unknown";
+
+            statusValue.style.color =
+
+                o.workingHours === true
+
+                    ? "var(--success)"
+
+                    : o.workingHours === false
+
+                        ? "var(--error)"
+
+                        : "var(--muted)";
+
+            statusRow.append(
+                "Current Status: ",
+                statusValue
+            );
+
+            // ==============================================
+            // OVERRIDE TYPE
+            // ==============================================
+
+            const typeRow =
+                document.createElement("div");
+
+            typeRow.textContent =
+
+                "Override Type: " +
+
+                (
+                    o.type === FORCE_CLOSED
+
+                        ? "Force Closed"
+
+                        : o.type === FORCE_OPEN
+
+                            ? "Force Open"
+
+                            : (o.type ?? "Unknown")
+                );
+
+            // ==============================================
+            // OVERRIDE SCHEDULE
+            // ==============================================
+
+            const scheduleRow =
+                document.createElement("div");
+
+            scheduleRow.textContent =
+                "Schedule: " + scheduleText;
+
+            // Display all three rows.
+
+            current.replaceChildren(
+                statusRow,
+                typeRow,
+                scheduleRow
+            );
+
+            current.style.whiteSpace = "normal";
 
             if (!this.supportedOverride(o)) {
 
