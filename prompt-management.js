@@ -2627,9 +2627,7 @@
 
             const content = this.el("content");
 
-            if (!content) {
-                return;
-            }
+            if (!content) return;
 
             this.shadowRoot
                 .querySelectorAll("[data-tab]")
@@ -2637,35 +2635,56 @@
 
                     b.setAttribute(
                         "aria-pressed",
-                        String(
-                            b.dataset.tab === this.tab
-                        )
+                        String(b.dataset.tab === this.tab)
                     )
                 );
 
-            // Welcome Message.
+            // ==============================================
+            // WELCOME MESSAGE
+            // ==============================================
 
             if (this.tab === "welcome") {
 
                 content.innerHTML = `
-
                     <section class="panel">
-
                         <h2>Welcome Message</h2>
-
                         <div id="messages"></div>
-
                     </section>
-
                 `;
 
                 this.renderMessages();
 
-            // Scheduled Closures.
+            // ==============================================
+            // SCHEDULED CLOSURES
+            // ==============================================
 
             } else if (this.tab === "closures") {
 
                 content.innerHTML = `
+
+                    <style>
+
+                        .message-filter {
+                            display: flex;
+                            flex-wrap: wrap;
+                            gap: 8px;
+                            margin: 0 0 20px;
+                        }
+
+                        .message-filter button {
+                            border-radius: 999px;
+                            padding: 7px 15px;
+                            font-weight: 600;
+                            line-height: 1.4;
+                        }
+
+                        .message-filter button[aria-pressed="true"] {
+                            background: #0078d4;
+                            border-color: #0078d4;
+                            color: #fff;
+                        }
+
+                    </style>
 
                     <section class="panel">
 
@@ -2680,6 +2699,41 @@
                             <select id="closure"></select>
 
                         </div>
+
+                        <div
+                            id="closure-message-filter"
+                            class="message-filter"
+                            role="group"
+                            aria-label="Message type"
+                            hidden
+                        >
+
+                            <button
+                                type="button"
+                                data-message-type="closed"
+                                aria-pressed="true"
+                            >
+                                Closed Message
+                            </button>
+
+                            <button
+                                type="button"
+                                data-message-type="return"
+                                aria-pressed="false"
+                            >
+                                Return Message
+                            </button>
+
+                        </div>
+
+                        <p
+                            id="closure-filter-note"
+                            class="note"
+                            hidden
+                        >
+                            Save Messages also saves unsaved edits
+                            in the other message type.
+                        </p>
 
                         <div id="messages"></div>
 
@@ -2701,8 +2755,6 @@
                     );
                 }
 
-                // Populate dynamically from Desktop Layout.
-
                 for (const group of groups) {
 
                     select.add(
@@ -2715,20 +2767,23 @@
 
                 select.value = this.closure;
 
-                this.el("closure").addEventListener(
+                select.addEventListener(
                     "change",
                     e => {
 
                         if (!this.discardOK()) {
 
-                            e.target.value =
-                                this.closure;
+                            e.target.value = this.closure;
 
                             return;
                         }
 
-                        this.closure =
-                            e.target.value;
+                        this.closure = e.target.value;
+
+                        // Default to Closed Message
+                        // when switching closure categories.
+
+                        this.closureMessageType = "closed";
 
                         this.run(
                             () => this.loadPage()
@@ -2736,13 +2791,51 @@
                     }
                 );
 
+                // ==========================================
+                // MESSAGE FILTER BUTTONS
+                // ==========================================
+
+                const filter =
+                    this.el("closure-message-filter");
+
+                filter
+                    .querySelectorAll("[data-message-type]")
+                    .forEach(button => {
+
+                        button.addEventListener(
+                            "click",
+                            () => {
+
+                                if (
+                                    this.busy ||
+                                    !this.messagesLoaded
+                                ) {
+                                    return;
+                                }
+
+                                this.closureMessageType =
+                                    button.dataset.messageType;
+
+                                // Change visibility only.
+                                // Do not reload messages from the API.
+
+                                this.renderMessages();
+
+                                this.sync();
+                            }
+                        );
+                    });
+
                 this.renderMessages();
 
-            // Native Overrides.
+            // ==============================================
+            // OVERRIDES
+            // ==============================================
 
             } else {
 
                 this.renderOverrides();
+
             }
 
             this.setStatus(
@@ -2754,6 +2847,148 @@
         }
 
         // ==================================================
+        // IDENTIFY RETURN MESSAGE VARIABLES
+        // ==================================================
+
+        closureReturnNames() {
+
+            const group = this.closureGroups().find(
+                item => item.name === this.closure
+            );
+
+            return new Set(
+
+                group?.returnPrefix
+
+                    ? LANGUAGES.map(language =>
+
+                        group.returnPrefix +
+
+                        "_" +
+
+                        language.suffix
+                    )
+
+                    : []
+            );
+        }
+
+        // ==================================================
+        // UPDATE MESSAGE FILTER STATE
+        // ==================================================
+
+        updateClosureFilter() {
+
+            const filter =
+                this.el("closure-message-filter");
+
+            if (!filter) return;
+
+            const returnNames =
+                this.closureReturnNames();
+
+            // Hide the filter if no return messages
+            // have been configured.
+
+            filter.hidden =
+
+                !this.messagesLoaded ||
+
+                returnNames.size === 0;
+
+            // Default to Closed Message.
+
+            if (
+                this.closureMessageType !== "return" ||
+                returnNames.size === 0
+            ) {
+                this.closureMessageType = "closed";
+            }
+
+            const selected =
+                this.closureMessageType;
+
+            const kind = record =>
+
+                returnNames.has(record.name)
+
+                    ? "return"
+
+                    : "closed";
+
+            filter
+                .querySelectorAll("[data-message-type]")
+                .forEach(button => {
+
+                    const type =
+                        button.dataset.messageType;
+
+                    const label =
+
+                        type === "return"
+
+                            ? "Return Message"
+
+                            : "Closed Message";
+
+                    // Count unsaved changes for this type.
+
+                    const edited = this.records.filter(
+
+                        record =>
+
+                            kind(record) === type &&
+
+                            record.value !==
+                                record.original.defaultValue
+
+                    ).length;
+
+                    button.setAttribute(
+
+                        "aria-pressed",
+
+                        String(type === selected)
+                    );
+
+                    button.textContent =
+
+                        label +
+
+                        (
+                            edited
+
+                                ? " (" + edited + " edited)"
+
+                                : ""
+                        );
+                });
+
+            // Warn if the other message type contains
+            // unsaved changes.
+
+            const note =
+                this.el("closure-filter-note");
+
+            if (note) {
+
+                note.hidden =
+
+                    filter.hidden ||
+
+                    !this.records.some(
+
+                        record =>
+
+                            kind(record) !== selected &&
+
+                            record.value !==
+                                record.original.defaultValue
+                    );
+            }
+        }
+
+        // ==================================================
         // RENDER MESSAGE TEXT BOXES
         // ==================================================
 
@@ -2761,11 +2996,11 @@
 
             const holder = this.el("messages");
 
-            if (!holder) {
-                return;
-            }
+            if (!holder) return;
 
             holder.replaceChildren();
+
+            this.updateClosureFilter();
 
             if (!this.messagesLoaded) {
 
@@ -2783,6 +3018,24 @@
                 return;
             }
 
+            // Only Scheduled Closures uses this filter.
+
+            const returnNames =
+
+                this.tab === "closures"
+
+                    ? this.closureReturnNames()
+
+                    : new Set();
+
+            const selected =
+
+                this.closureMessageType === "return"
+
+                    ? "return"
+
+                    : "closed";
+
             for (
                 let i = 0;
                 i < this.records.length;
@@ -2790,6 +3043,28 @@
             ) {
 
                 const r = this.records[i];
+
+                // Hide messages that do not belong
+                // to the selected message type.
+
+                if (
+
+                    this.tab === "closures" &&
+
+                    returnNames.size > 0 &&
+
+                    (
+                        returnNames.has(r.name)
+
+                            ? "return"
+
+                            : "closed"
+
+                    ) !== selected
+
+                ) {
+                    continue;
+                }
 
                 const field =
                     document.createElement("div");
@@ -2836,7 +3111,22 @@
 
                 label.htmlFor = input.id;
 
-                label.textContent = r.label;
+                // The selected pill identifies the message type.
+                // Only display the language as the field label.
+
+                label.textContent =
+
+                    this.tab === "closures" &&
+                    returnNames.size > 0
+
+                        ? (
+                            LANGUAGES.find(
+                                language =>
+                                    language.lang === r.lang
+                            )?.label || r.label
+                        )
+
+                        : r.label;
 
                 counter.id = "counter-" + i;
 
@@ -2861,6 +3151,9 @@
                     "input",
                     () => {
 
+                        // Preserve the draft in memory,
+                        // even when switching filters.
+
                         r.value = input.value;
 
                         count();
@@ -2868,11 +3161,14 @@
                         this.reviewed = false;
 
                         if (this.el("reviewed")) {
+
                             this.el("reviewed").checked =
                                 false;
                         }
 
                         this.setStatus("");
+
+                        this.updateClosureFilter();
 
                         this.sync();
                     }
