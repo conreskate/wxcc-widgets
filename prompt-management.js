@@ -1,4 +1,5 @@
 /* Webex Contact Center — Prompt Management
+ * V4 — added variables for return messages.
  * V3 — direct welcome, scheduled_closures and overrides properties.
  * CAD variable IDs are resolved by exact name.
  * No credentials are embedded.
@@ -582,26 +583,74 @@
                         "scheduled_closures.id"
                     );
 
+            // Accept the renamed V4 keys while retaining
+            // compatibility with the previous configuration.
+
+            const aliased = (entry, primary, legacy, path) => {
+
+                const value = entry[primary];
+                const oldValue = entry[legacy];
+
+                if (
+                    value != null &&
+                    oldValue != null &&
+
+                    required(value, path + "." + primary) !==
+                    required(oldValue, path + "." + legacy)
+                ) {
+                    throw new Error(
+                        "Conflicting configuration keys in " +
+                        path + "."
+                    );
+                }
+
+                return required(
+                    value ?? oldValue,
+                    path + "." + primary
+                );
+            };
+
             const list = (entries, category) => {
 
                 const normalized = entries.map((entry, index) => {
 
                     if (!object(entry)) {
                         throw new Error(
-                            "Invalid message group in " + category + "."
+                            "Invalid message group in " +
+                            category + "."
                         );
                     }
 
+                    const path =
+                        category + "[" + index + "]";
+
+                    // Return messages are optional.
+
+                    const returnPrefix =
+                        entry["return-variable-prefix"] == null
+
+                            ? null
+
+                            : required(
+                                entry["return-variable-prefix"],
+                                path + ".return-variable-prefix"
+                            );
+
                     return {
+
                         name: required(
                             entry.name,
-                            category + "[" + index + "].name"
+                            path + ".name"
                         ),
 
-                        prefix: required(
-                            entry["variable-prefix"],
-                            category + "[" + index + "].variable-prefix"
-                        )
+                        prefix: aliased(
+                            entry,
+                            "prompt-variable-prefix",
+                            "variable-prefix",
+                            path
+                        ),
+
+                        returnPrefix
                     };
                 });
 
@@ -621,9 +670,11 @@
 
             const settings = {
 
-                welcome: required(
-                    raw.welcome["variable-name"],
-                    "welcome.variable-name"
+                welcome: aliased(
+                    raw.welcome,
+                    "prompt-variable-name",
+                    "variable-name",
+                    "welcome"
                 ),
 
                 closures: list(
@@ -644,23 +695,38 @@
                 )
             };
 
-            // Ensure global variable mappings are unique.
+            // Validate all main and optional return variables.
 
             const names = [
+
                 settings.welcome,
 
                 ...[
                     ...settings.closures,
                     ...settings.overrides
                 ].flatMap(entry =>
-                    LANGUAGES.map(language =>
-                        entry.prefix + "_" + language.suffix
+
+                    [
+                        entry.prefix,
+                        entry.returnPrefix
+                    ]
+
+                    .filter(prefix => prefix !== null)
+
+                    .flatMap(prefix =>
+
+                        LANGUAGES.map(language =>
+                            prefix + "_" + language.suffix
+                        )
                     )
                 )
             ];
 
             if (
-                names.some(name => !/^[A-Za-z0-9_]+$/.test(name)) ||
+                names.some(
+                    name => !/^[A-Za-z0-9_]+$/.test(name)
+                ) ||
+
                 new Set(names).size !== names.length
             ) {
                 throw new Error(
@@ -672,9 +738,17 @@
             return settings;
         }
 
+        // ==================================================
+        // SCHEDULED CLOSURE GROUPS
+        // ==================================================
+
         closureGroups() {
             return this.promptSettings?.closures || [];
         }
+
+        // ==================================================
+        // BUILD GLOBAL VARIABLE MESSAGE GROUPS
+        // ==================================================
 
         groups() {
 
@@ -684,15 +758,60 @@
                 );
             }
 
-            const multilingual = prefix =>
-                LANGUAGES.map(language => ({
-                    ...language,
-                    name: prefix + "_" + language.suffix
-                }));
+            // Keep each language's main and return
+            // messages together.
+
+            const multilingual = group =>
+
+                LANGUAGES.flatMap(language => {
+
+                    const main = {
+
+                        ...language,
+
+                        name:
+                            group.prefix +
+                            "_" +
+                            language.suffix,
+
+                        label: group.returnPrefix
+
+                            ? language.label +
+                              " — Closed message"
+
+                            : language.label
+                    };
+
+                    // If a return prefix is not configured,
+                    // only display the main message.
+
+                    if (!group.returnPrefix) {
+                        return [main];
+                    }
+
+                    return [
+
+                        main,
+
+                        {
+
+                            ...language,
+
+                            name:
+                                group.returnPrefix +
+                                "_" +
+                                language.suffix,
+
+                            label:
+                                language.label +
+                                " — Return message"
+                        }
+                    ];
+                });
 
             const groups = Object.create(null);
 
-            // Welcome is English only.
+            // Welcome message remains English only.
 
             groups.welcome = [
                 {
@@ -701,18 +820,22 @@
                 }
             ];
 
-            // Scheduled closures are dynamically configured.
+            // Dynamically build scheduled closure messages.
 
             this.promptSettings.closures.forEach(group => {
+
                 groups["closure:" + group.name] =
-                    multilingual(group.prefix);
+
+                    multilingual(group);
             });
 
-            // Overrides are dynamically configured.
+            // Dynamically build override messages.
 
             this.promptSettings.overrides.forEach(group => {
+
                 groups["override:" + group.name] =
-                    multilingual(group.prefix);
+
+                    multilingual(group);
             });
 
             return groups;
