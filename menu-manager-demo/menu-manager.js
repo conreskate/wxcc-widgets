@@ -1,0 +1,210 @@
+(() => {
+  "use strict";
+  const LANGUAGES = ["en-US", "es-US", "ko-KR"];
+  const LABELS = {"en-US":"English (en-US)", "es-US":"Spanish (es-US)", "ko-KR":"Korean (ko-KR)"};
+  const DESTINATIONS = ["queue", "menu", "prompt", "transfer"];
+  const $ = id => document.getElementById(id);
+  let originalConfig = null;
+  let config = null;
+  let selectedMenu = "";
+  let selectedKey = "intro";
+  let draft = null;
+  let previewOpen = false;
+
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const optionKeys = menu => Object.keys(menu || {}).filter(k => k !== "intro" && /^opt(?:[1-9]|0|\*|#)$/.test(k))
+    .sort((a,b) => {
+      const order = ["opt1","opt2","opt3","opt4","opt5","opt6","opt7","opt8","opt9","opt0","opt*","opt#"];
+      return order.indexOf(a) - order.indexOf(b);
+    });
+  const menuMap = () => config.menu_prompts || config;
+  const currentMenu = () => menuMap()[selectedMenu];
+  const isIntro = () => selectedKey === "intro";
+  const optionLabel = key => key === "intro" ? "Intro" : key.replace("opt", "Option ");
+  const destination = option => option?.destination_details?.[option.destination_type] || {};
+  const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  async function loadInitial() {
+    try {
+      const response = await fetch("menu-config.json", {cache:"no-store"});
+      if (!response.ok) throw new Error("Could not load menu-config.json");
+      originalConfig = await response.json();
+      config = clone(originalConfig);
+      $("sourceStatus").textContent = "Loaded from repository JSON";
+    } catch (err) {
+      originalConfig = fallbackConfig();
+      config = clone(originalConfig);
+      $("sourceStatus").textContent = "Using built-in sample · JSON fetch unavailable";
+    }
+    selectedMenu = Object.keys(menuMap())[0];
+    renderAll();
+  }
+
+  function fallbackConfig() {
+    return {menu_prompts:{pOpen_MainMenu:{intro:{enabled:true,"en-US":"Welcome to the demo.","es-US":"Bienvenido a la demostración.","ko-KR":"데모에 오신 것을 환영합니다."},opt1:{enabled:true,prompt:{"en-US":"For Benefits, press 1.","es-US":"Para beneficios, oprima 1.","ko-KR":"복리후생은 1번을 누르십시오."},destination_type:"queue",destination_details:{queue:{queueId:"",skillName:"Benefits",skill_level:5,description:"Benefits"},menu:{menuId:"",description:""},prompt:{prompt:"",description:""},transfer:{transferDN:"",description:""}}}}}};
+  }
+
+  function makeDraft() {
+    const item = currentMenu()[selectedKey];
+    draft = clone(item);
+    if (!isIntro()) {
+      draft.prompt ||= {};
+      draft.destination_details ||= {};
+      for (const type of DESTINATIONS) draft.destination_details[type] ||= blankDestination(type);
+      draft.destination_type ||= "queue";
+    }
+  }
+
+  function blankDestination(type) {
+    return type === "queue" ? {queueId:"",skillName:"",skill_level:5,description:""}
+      : type === "menu" ? {menuId:"",description:""}
+      : type === "prompt" ? {prompt:"",description:""}
+      : {transferDN:"",description:""};
+  }
+
+  function renderAll() {
+    renderMenuSelect();
+    renderNav();
+    makeDraft();
+    renderEditor();
+    renderOverview();
+    renderJson();
+  }
+
+  function renderMenuSelect() {
+    $("menuSelect").innerHTML = Object.keys(menuMap()).map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join("");
+    $("menuSelect").value = selectedMenu;
+  }
+
+  function renderNav() {
+    const keys = ["intro", ...optionKeys(currentMenu())];
+    $("optionCount").textContent = `${keys.length} items`;
+    $("optionNav").innerHTML = keys.map(key => {
+      const item = currentMenu()[key];
+      const enabled = key === "intro" ? !!item.enabled : !!item.enabled;
+      const prompt = key === "intro" ? item["en-US"] : item.prompt?.["en-US"];
+      return `<button class="nav-item ${key===selectedKey?"active":""}" data-key="${key}">
+        <span class="nav-icon">${key==="intro"?"✦":key.replace("opt","")}</span>
+        <span class="nav-copy"><strong>${optionLabel(key)}</strong><small>${escapeHtml(prompt || "No English prompt configured")}</small></span>
+        <span class="status-dot ${enabled?"on":"off"}"></span>
+      </button>`;
+    }).join("");
+    $("optionNav").querySelectorAll("[data-key]").forEach(btn => btn.addEventListener("click", () => {
+      selectedKey = btn.dataset.key; makeDraft(); renderNav(); renderEditor();
+    }));
+  }
+
+  function renderEditor() {
+    $("itemEyebrow").textContent = isIntro() ? "MENU INTRODUCTION" : "DTMF OPTION";
+    $("itemTitle").textContent = optionLabel(selectedKey);
+    $("enabledToggle").checked = !!draft.enabled;
+    $("enabledLabel").textContent = draft.enabled ? "Enabled" : "Disabled";
+    $("destinationSection").hidden = isIntro();
+    $("languageFields").innerHTML = LANGUAGES.map(lang => {
+      const value = isIntro() ? draft[lang] : draft.prompt?.[lang];
+      return `<div class="field language-field"><label for="lang-${lang}">${LABELS[lang]}</label><textarea id="lang-${lang}" rows="3" placeholder="Enter ${LABELS[lang]} prompt...">${escapeHtml(value || "")}</textarea></div>`;
+    }).join("");
+    LANGUAGES.forEach(lang => $(`lang-${lang}`).addEventListener("input", e => {
+      if (isIntro()) draft[lang] = e.target.value;
+      else draft.prompt[lang] = e.target.value;
+    }));
+    $("destinationType").value = draft.destination_type || "queue";
+    renderDestinationFields();
+    $("editStatus").textContent = "Edits are local until you download the JSON.";
+  }
+
+  function field(label, key, value, type="text", extra="") {
+    return `<div class="field"><label for="dest-${key}">${label}</label><input id="dest-${key}" type="${type}" value="${escapeHtml(value)}" ${extra}></div>`;
+  }
+
+  function renderDestinationFields() {
+    const type = draft.destination_type || "queue";
+    const d = draft.destination_details[type] || blankDestination(type);
+    let markup = "";
+    if (type === "queue") {
+      markup = field("Queue ID","queueId",d.queueId) + field("Description","description",d.description)
+        + field("Skill name","skillName",d.skillName) + `<div class="field"><label for="dest-skill_level">Skill level</label><select id="dest-skill_level">${Array.from({length:11},(_,i)=>`<option value="${i}" ${Number(d.skill_level)===i?"selected":""}>${i}</option>`).join("")}</select></div>`;
+    } else if (type === "menu") {
+      markup = field("Menu ID","menuId",d.menuId) + field("Description","description",d.description);
+    } else if (type === "prompt") {
+      markup = field("Prompt name","prompt",d.prompt) + field("Description","description",d.description);
+    } else {
+      markup = field("Transfer DN","transferDN",d.transferDN) + field("Description","description",d.description);
+    }
+    $("destinationFields").innerHTML = markup;
+    $("destinationFields").querySelectorAll("input,select").forEach(input => input.addEventListener("input", () => {
+      const key = input.id.replace("dest-","");
+      const value = key === "skill_level" ? Number(input.value) : input.value;
+      draft.destination_details[type][key] = value;
+    }));
+  }
+
+  function renderOverview() {
+    const menu = currentMenu();
+    const keys = optionKeys(menu);
+    $("overviewMeta").textContent = `${keys.length} options · ${keys.filter(k=>menu[k].enabled).length} enabled`;
+    $("overviewBody").innerHTML = keys.map(key => {
+      const o = menu[key], type = o.destination_type || "queue", d = destination(o);
+      const lines = type === "queue"
+        ? [["Description",d.description],["Queue",d.queueId],["Skill",d.skillName ? `${d.skillName} (${d.skill_level ?? 5})` : ""]]
+        : type === "menu" ? [["Description",d.description],["Menu ID",d.menuId]]
+        : type === "prompt" ? [["Description",d.description],["Prompt",d.prompt]]
+        : [["Description",d.description],["Transfer DN",d.transferDN]];
+      return `<tr><td><span class="status-cell"><i class="status-dot ${o.enabled?"on":"off"}"></i>${o.enabled?"Enabled":"Disabled"}</span></td>
+        <td><strong>${optionLabel(key)}</strong></td><td class="prompt-cell">${escapeHtml(o.prompt?.["en-US"] || "—")}</td>
+        <td><span class="destination-pill ${type}">${type[0].toUpperCase()+type.slice(1)}</span></td>
+        <td class="details-cell">${lines.filter(x=>x[1] !== undefined && x[1] !== "").map(x=>`<div><span>${x[0]}:</span> ${escapeHtml(x[1])}</div>`).join("") || "—"}</td></tr>`;
+    }).join("") || `<tr><td colspan="5" class="empty">No options configured in this menu.</td></tr>`;
+  }
+
+  function renderJson() {
+    $("jsonPreview").textContent = JSON.stringify(config, null, 2);
+    $("jsonPreview").hidden = !previewOpen;
+    $("previewBtn").textContent = previewOpen ? "Hide JSON" : "Show JSON";
+  }
+
+  function commitDraft() {
+    currentMenu()[selectedKey] = clone(draft);
+    renderNav(); renderOverview(); renderJson();
+    $("editStatus").textContent = "Changes saved to the in-browser configuration.";
+  }
+
+  $("menuSelect").addEventListener("change", e => {
+    selectedMenu = e.target.value; selectedKey = "intro"; renderAll();
+  });
+  $("enabledToggle").addEventListener("change", e => {
+    draft.enabled = e.target.checked;
+    $("enabledLabel").textContent = draft.enabled ? "Enabled" : "Disabled";
+  });
+  $("destinationType").addEventListener("change", e => {
+    const oldType = draft.destination_type || "queue";
+    const oldFields = $("destinationFields").querySelectorAll("input,select");
+    oldFields.forEach(input => {
+      const key = input.id.replace("dest-","");
+      draft.destination_details[oldType][key] = key === "skill_level" ? Number(input.value) : input.value;
+    });
+    const next = e.target.value;
+    draft.destination_type = next;
+    draft.destination_details[next] ||= blankDestination(next);
+    renderDestinationFields();
+  });
+  $("saveBtn").addEventListener("click", commitDraft);
+  $("revertBtn").addEventListener("click", () => { makeDraft(); renderEditor(); });
+  $("previewBtn").addEventListener("click", () => { previewOpen = !previewOpen; renderJson(); });
+  $("copyBtn").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(config,null,2)); $("copyBtn").textContent="Copied!"; setTimeout(()=>$("copyBtn").textContent="Copy JSON",1400); }
+    catch { $("copyBtn").textContent="Copy unavailable"; }
+  });
+  $("downloadBtn").addEventListener("click", () => {
+    commitDraft();
+    const blob = new Blob([JSON.stringify(config,null,2)+"\n"], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href=url; a.download="menu-config.json"; a.click();
+    URL.revokeObjectURL(url);
+  });
+  $("resetBtn").addEventListener("click", () => {
+    if (!confirm("Reset all changes and reload the repository sample configuration?")) return;
+    config = clone(originalConfig); selectedMenu = Object.keys(menuMap())[0]; selectedKey="intro"; renderAll();
+  });
+  loadInitial();
+})();

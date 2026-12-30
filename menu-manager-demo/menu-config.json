@@ -1,0 +1,231 @@
+{
+  "menu_prompts": {
+    "pOpen_MainMenu": {
+      "intro": {
+        "enabled": true,
+        "en-US": "Thank you for calling. Please listen carefully to the following options.",
+        "es-US": "Gracias por llamar. Escuche atentamente las siguientes opciones.",
+        "ko-KR": "전화해 주셔서 감사합니다. 다음 메뉴를 잘 들어 주십시오."
+      },
+      "opt1": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "For Benefits and HR, press 1.",
+          "es-US": "Para beneficios y recursos humanos, oprima 1.",
+          "ko-KR": "복리후생 및 인사 관련 문의는 1번을 누르십시오."
+        },
+        "destination_type": "queue",
+        "destination_details": {
+          "queue": {
+            "queueId": "3497418945168-532fefn4i5-39482",
+            "skillName": "Benefits",
+            "skill_level": 7,
+            "description": "Benefits and HR"
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      },
+      "opt2": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "For claims, press 2.",
+          "es-US": "Para reclamaciones, oprima 2.",
+          "ko-KR": "청구 관련 문의는 2번을 누르십시오."
+        },
+        "destination_type": "menu",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skill_level": 5,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "pOpen_ClaimsMenu",
+            "description": "Claims menu"
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      },
+      "opt3": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "For office hours and location information, press 3.",
+          "es-US": "Para horarios e información de ubicación, oprima 3.",
+          "ko-KR": "운영 시간 및 위치 정보는 3번을 누르십시오."
+        },
+        "destination_type": "prompt",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skill_level": 5,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "pPrompt_OfficeInfo",
+            "description": "Office information"
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      },
+      "opt4": {
+        "enabled": false,
+        "prompt": {
+          "en-US": "To speak with an operator, press 0.",
+          "es-US": "Para hablar con un operador, oprima 0.",
+          "ko-KR": "상담원과 통화하려면 0번을 누르십시오."
+        },
+        "destination_type": "transfer",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skill_level": 5,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "+18005550100",
+            "description": "Operator transfer"
+          }
+        }
+      }
+    },
+    "pOpen_ClaimsMenu": {
+      "intro": {
+        "enabled": true,
+        "en-US": "You have reached the claims menu.",
+        "es-US": "Ha llegado al menú de reclamaciones.",
+        "ko-KR": "청구 메뉴에 오신 것을 환영합니다."
+      },
+      "opt1": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "For new claims, press 1.",
+          "es-US": "Para nuevas reclamaciones, oprima 1.",
+          "ko-KR": "신규 청구는 1번을 누르십시오."
+        },
+        "destination_type": "queue",
+        "destination_details": {
+          "queue": {
+            "queueId": "3497418945168-CLAIMS-01",
+            "skillName": "Claims",
+            "skill_level": 6,
+            "description": "New claims"
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      },
+      "opt2": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "For claim status, press 2.",
+          "es-US": "Para el estado de una reclamación, oprima 2.",
+          "ko-KR": "청구 상태는 2번을 누르십시오."
+        },
+        "destination_type": "queue",
+        "destination_details": {
+          "queue": {
+            "queueId": "3497418945168-CLAIMS-02",
+            "skillName": "ClaimsStatus",
+            "skill_level": 5,
+            "description": "Claim status"
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      }
+    },
+    "pOpen_AfterHours": {
+      "intro": {
+        "enabled": true,
+        "en-US": "Our office is currently closed.",
+        "es-US": "Nuestra oficina está cerrada actualmente.",
+        "ko-KR": "현재 사무실 운영 시간이 아닙니다."
+      },
+      "opt1": {
+        "enabled": true,
+        "prompt": {
+          "en-US": "To leave a voicemail, press 1.",
+          "es-US": "Para dejar un mensaje de voz, oprima 1.",
+          "ko-KR": "음성 메시지를 남기려면 1번을 누르십시오."
+        },
+        "destination_type": "prompt",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skill_level": 5,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "pPrompt_VoicemailInstructions",
+            "description": "Voicemail instructions"
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      }
+    }
+  }
+}
