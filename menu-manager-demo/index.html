@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Webex Contact Center · Menu Manager Demo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">W</div>
+    <div class="brand-copy"><strong>Menu Manager</strong><span>Webex Contact Center · Interactive demo</span></div>
+    <div class="top-actions">
+      <span class="source-status" id="sourceStatus">Repository sample configuration</span>
+      <button class="button button-quiet" id="resetBtn" type="button">Reset demo</button>
+      <button class="button button-primary" id="downloadBtn" type="button">↓ Download JSON</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="intro-row">
+      <div><div class="eyebrow">CONFIGURATION WORKSPACE</div><h1>Menu configuration</h1><p class="subhead">Edit multilingual menu prompts and route each option to its destination.</p></div>
+      <div class="menu-picker"><label for="menuSelect">MENU</label><select id="menuSelect"></select></div>
+    </section>
+
+    <section class="workspace">
+      <aside class="sidebar panel">
+        <div class="panel-heading"><span>MENU OPTIONS</span><span class="count" id="optionCount"></span></div>
+        <div id="optionNav" class="option-nav"></div>
+        <div class="sidebar-note"><span class="info-dot">i</span><span>Changes are kept in this browser session. Download the JSON to save your edited configuration.</span></div>
+      </aside>
+
+      <section class="editor panel">
+        <div class="editor-heading">
+          <div><div class="eyebrow" id="itemEyebrow">MENU INTRODUCTION</div><h2 id="itemTitle">Intro</h2></div>
+          <label class="toggle-wrap"><span id="enabledLabel">Enabled</span><input id="enabledToggle" type="checkbox"><span class="toggle"></span></label>
+        </div>
+        <div class="language-grid" id="languageFields"></div>
+        <div id="destinationSection">
+          <div class="section-rule"><span>DESTINATION</span></div>
+          <div class="field"><label for="destinationType">Destination type</label><select id="destinationType"><option value="queue">Queue</option><option value="menu">Menu</option><option value="prompt">Prompt</option><option value="transfer">Transfer</option></select></div>
+          <div id="destinationFields" class="destination-grid"></div>
+        </div>
+        <div class="editor-footer"><span id="editStatus">Select an option to begin editing.</span><div><button class="button button-quiet" id="revertBtn" type="button">Revert changes</button><button class="button button-primary" id="saveBtn" type="button">Save changes</button></div></div>
+      </section>
+    </section>
+
+    <section class="panel overview-panel">
+      <div class="overview-heading"><div><div class="eyebrow">AT A GLANCE</div><h2>Menu overview</h2></div><span class="muted" id="overviewMeta"></span></div>
+      <div class="table-wrap"><table><thead><tr><th>Status</th><th>Option</th><th>Prompt (English)</th><th>Destination</th><th>Details</th></tr></thead><tbody id="overviewBody"></tbody></table></div>
+    </section>
+
+    <section class="panel json-panel">
+      <div class="json-heading"><div><div class="eyebrow">CONFIGURATION OUTPUT</div><h2>JSON preview</h2><p class="muted">Preview the complete configuration, or copy it for use in Webex Contact Center.</p></div><div class="json-actions"><button class="button button-quiet" id="copyBtn" type="button">Copy JSON</button><button class="button button-quiet" id="previewBtn" type="button">Show JSON</button></div></div>
+      <pre id="jsonPreview" hidden></pre>
+    </section>
+    <footer>Demo only · No Webex APIs or GitHub write access are used.</footer>
+  </main>
+  <input type="file" id="uploadInput" accept=".json,application/json" hidden>
+  <script src="menu-manager.js"></script>
+</body>
+</html>
