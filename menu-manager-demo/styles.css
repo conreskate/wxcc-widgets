@@ -31,3 +31,5 @@ select,input,textarea{font:inherit;color:#263447;background:#fff;border:1px soli
 .filter-toggle input:checked+.filter-switch:after{transform:translateX(13px)}
 .filter-toggle input:focus-visible+.filter-switch{outline:3px solid #1686d433;outline-offset:2px}
 @media(max-width:650px){.menu-controls{align-items:flex-start;flex-direction:column;gap:9px}.menu-picker{width:100%}.filter-toggle{padding:0}}
+
+.destination-pill.timeout{background:#f0f2f5;color:#596579}.timeout-note{grid-column:1/-1;padding:12px 14px;background:#f7f9fb;border:1px solid #e9edf2;border-radius:7px;line-height:1.6}

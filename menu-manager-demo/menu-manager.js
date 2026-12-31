@@ -2,7 +2,9 @@
   "use strict";
   const LANGUAGES = ["en-US", "es-US", "ko-KR"];
   const LABELS = {"en-US":"English (en-US)", "es-US":"Spanish (es-US)", "ko-KR":"Korean (ko-KR)"};
-  const DESTINATIONS = ["queue", "menu", "prompt", "transfer"];
+  const DESTINATIONS = ["queue", "menu", "prompt", "transfer", "timeout"];
+  const DETAIL_DESTINATIONS = ["queue", "menu", "prompt", "transfer"];
+  let lookups = {queues:[], skills:[], menus:[]};
   const $ = id => document.getElementById(id);
   let originalConfig = null;
   let config = null;
@@ -15,15 +17,15 @@
   let hideDisabledOptions = false;
 
   const clone = value => JSON.parse(JSON.stringify(value));
-  const optionKeys = menu => Object.keys(menu || {}).filter(k => k !== "intro" && /^opt(?:[1-9]|0|\*|#)$/.test(k))
+  const optionKeys = menu => Object.keys(menu || {}).filter(k => k !== "intro" && (/^opt(?:[1-9]|0|\*|#)$/.test(k) || k === "optTimeout"))
     .sort((a,b) => {
-      const order = ["opt1","opt2","opt3","opt4","opt5","opt6","opt7","opt8","opt9","opt0","opt*","opt#"];
+      const order = ["opt1","opt2","opt3","opt4","opt5","opt6","opt7","opt8","opt9","opt0","opt*","opt#","optTimeout"];
       return order.indexOf(a) - order.indexOf(b);
     });
   const menuMap = () => config.menu_prompts || config;
   const currentMenu = () => menuMap()[selectedMenu];
   const isIntro = () => selectedKey === "intro";
-  const optionLabel = key => key === "intro" ? "Intro" : key.replace("opt", "Option ");
+  const optionLabel = key => key === "intro" ? "Intro" : key === "optTimeout" ? "Timeout" : key.replace("opt", "Option ");
   const destination = option => option?.destination_details?.[option.destination_type] || {};
   // Accept real JSON booleans as well as string values from imported configurations.
   const isEnabled = item => {
@@ -45,9 +47,27 @@
       config = clone(originalConfig);
       sourceDescription = "Built-in sample (repository fetch unavailable)";
     }
+    await loadLookups();
     selectedMenu = Object.keys(menuMap())[0];
     renderAll();
     updateConfigHeader("Loaded");
+  }
+
+  async function loadLookups() {
+    try {
+      const response = await fetch("menu-lookups.json", {cache:"no-store"});
+      if (!response.ok) throw new Error("Lookup file unavailable");
+      const data = await response.json();
+      lookups = {queues:Array.isArray(data.queues)?data.queues:[], skills:Array.isArray(data.skills)?data.skills:[], menus:Array.isArray(data.menus)?data.menus:[]};
+    } catch {
+      const menus = menuMap(), queues = new Map(), skills = new Set();
+      for (const menu of Object.values(menus)) for (const key of optionKeys(menu)) {
+        const q = menu[key]?.destination_details?.queue;
+        if (q?.queueId) queues.set(q.queueId, {name:q.description || q.skillName || q.queueId, queueId:q.queueId});
+        if (q?.skillName) skills.add(q.skillName);
+      }
+      lookups = {queues:[...queues.values()], skills:[...skills].sort(), menus:Object.keys(menus).map(id=>({name:id,menuId:id}))};
+    }
   }
 
   function fallbackConfig() {
@@ -60,7 +80,7 @@
     if (!option.destination_details || typeof option.destination_details !== "object" || Array.isArray(option.destination_details)) {
       option.destination_details = {};
     }
-    for (const type of DESTINATIONS) {
+    for (const type of DETAIL_DESTINATIONS) {
       const existing = option.destination_details[type];
       option.destination_details[type] = existing && typeof existing === "object" && !Array.isArray(existing)
         ? { ...blankDestination(type), ...existing }
@@ -181,7 +201,7 @@
       const enabled = isEnabled(item);
       const prompt = key === "intro" ? item["en-US"] : item.prompt?.["en-US"];
       return `<button class="nav-item ${key===selectedKey?"active":""}" data-key="${key}">
-        <span class="nav-icon">${key==="intro"?"✦":key.replace("opt","")}</span>
+        <span class="nav-icon">${key==="intro"?"✦":key==="optTimeout"?"⌛":key.replace("opt","")}</span>
         <span class="nav-copy"><strong>${optionLabel(key)}</strong><small>${escapeHtml(prompt || "No English prompt configured")}</small></span>
         <span class="status-dot ${enabled?"on":"off"}"></span>
       </button>`;
@@ -192,7 +212,7 @@
   }
 
   function renderEditor() {
-    $("itemEyebrow").textContent = isIntro() ? "MENU INTRODUCTION" : "DTMF OPTION";
+    $("itemEyebrow").textContent = isIntro() ? "MENU INTRODUCTION" : selectedKey === "optTimeout" ? "TIMEOUT OPTION" : "DTMF OPTION";
     $("itemTitle").textContent = optionLabel(selectedKey);
     $("enabledToggle").checked = isEnabled(draft);
     $("enabledLabel").textContent = draft.enabled ? "Enabled" : "Disabled";
@@ -219,18 +239,28 @@
     return `<div class="field"><label for="dest-${key}">${label}</label><input id="dest-${key}" type="${type}" value="${escapeHtml(value)}" ${extra}></div>`;
   }
 
+  function lookupSelect(label, key, options, currentValue) {
+    const known = options.some(x=>String(x.value)===String(currentValue));
+    const all = currentValue && !known ? [{value:currentValue,label:`${currentValue} (not in lookup)`},...options] : options;
+    return `<div class="field"><label for="dest-${key}">${label}</label><select id="dest-${key}"><option value="">Select ${label.toLowerCase()}…</option>${all.map(x=>`<option value="${escapeHtml(x.value)}" ${String(x.value)===String(currentValue)?"selected":""}>${escapeHtml(x.label)}</option>`).join("")}</select></div>`;
+  }
+
   function renderDestinationFields() {
     ensureDestinationDetails(draft);
     const type = draft.destination_type || "queue";
     const d = draft.destination_details[type] || blankDestination(type);
     let markup = "";
     if (type === "queue") {
-      markup = field("Queue ID","queueId",d.queueId) + field("Description","description",d.description)
-        + field("Skill name","skillName",d.skillName) + `<div class="field"><label for="dest-skillLevel">Skill level</label><select id="dest-skillLevel">${Array.from({length:11},(_,i)=>`<option value="${i}" ${Number(d.skillLevel)===i?"selected":""}>${i}</option>`).join("")}</select></div>`;
+      markup = lookupSelect("Queue name", "queueId", lookups.queues.map(x=>({value:x.queueId,label:x.name})), d.queueId)
+        + field("Description","description",d.description)
+        + lookupSelect("Skill name", "skillName", lookups.skills.map(x=>({value:typeof x === "string"?x:x.name,label:typeof x === "string"?x:x.name})), d.skillName)
+        + `<div class="field"><label for="dest-skillLevel">Skill level</label><select id="dest-skillLevel">${Array.from({length:11},(_,i)=>`<option value="${i}" ${Number(d.skillLevel)===i?"selected":""}>${i}</option>`).join("")}</select></div>`;
     } else if (type === "menu") {
-      markup = field("Menu ID","menuId",d.menuId) + field("Description","description",d.description);
+      markup = lookupSelect("Menu", "menuId", lookups.menus.map(x=>({value:x.menuId,label:x.name})), d.menuId) + field("Description","description",d.description);
     } else if (type === "prompt") {
       markup = field("Prompt name","prompt",d.prompt) + field("Description","description",d.description);
+    } else if (type === "timeout") {
+      markup = `<p class="muted timeout-note">This option is selected when the caller does not make a menu selection before the timeout. No additional destination fields are required.</p>`;
     } else {
       markup = field("Transfer DN","transferDN",d.transferDN) + field("Description","description",d.description);
     }
@@ -249,10 +279,11 @@
     const keys = visibleOptionKeys(menu);
     $("overviewMeta").textContent = hideDisabledOptions
       ? `${keys.length} enabled options shown`
-      : `${allKeys.length} options · ${allKeys.filter(k=>menu[k].enabled).length} enabled`;
+      : `${allKeys.length} options · ${allKeys.filter(k=>isEnabled(menu[k])).length} enabled`;
     $("overviewBody").innerHTML = keys.map(key => {
       const o = menu[key], type = o.destination_type || "queue", d = destination(o);
-      const lines = type === "queue"
+      const lines = type === "timeout" ? [["Behavior","Caller input timed out"]]
+        : type === "queue"
         ? [["Description",d.description],["Queue",d.queueId],["Skill",d.skillName ? `${d.skillName} (${d.skillLevel ?? 5})` : ""]]
         : type === "menu" ? [["Description",d.description],["Menu ID",d.menuId]]
         : type === "prompt" ? [["Description",d.description],["Prompt",d.prompt]]

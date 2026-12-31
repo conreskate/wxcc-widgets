@@ -1,0 +1,35 @@
+{
+  "queues": [
+    {
+      "name": "Benefits and HR",
+      "queueId": "3497418945168-532fefn4i5-39482"
+    },
+    {
+      "name": "New Claims",
+      "queueId": "3497418945168-CLAIMS-01"
+    },
+    {
+      "name": "Claims Status",
+      "queueId": "3497418945168-CLAIMS-02"
+    }
+  ],
+  "skills": [
+    "Benefits",
+    "Claims",
+    "ClaimsStatus"
+  ],
+  "menus": [
+    {
+      "name": "Main Menu",
+      "menuId": "pOpen_MainMenu"
+    },
+    {
+      "name": "Claims Menu",
+      "menuId": "pOpen_ClaimsMenu"
+    },
+    {
+      "name": "After Hours",
+      "menuId": "pOpen_AfterHours"
+    }
+  ]
+}

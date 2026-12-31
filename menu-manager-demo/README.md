@@ -8,6 +8,7 @@ A standalone GitHub Pages demo for editing multilingual Webex Contact Center men
 - `styles.css` — styling
 - `menu-manager.js` — menu editing, import, validation, overview, and JSON export logic
 - `menu-config.json` — repository default/sample configuration
+- `menu-lookups.json` — dropdown choices for queues, skills, and menus
 
 ## Features
 
@@ -16,7 +17,9 @@ A standalone GitHub Pages demo for editing multilingual Webex Contact Center men
 - Import a JSON file from your computer or paste JSON directly into the demo.
 - Accepts either a full configuration with a `menu_prompts` root or a `menu_prompts` object by itself.
 - Validates JSON structure and destination types before replacing the current working configuration.
-- Edit Intro and DTMF options, multilingual prompts, enabled states, and Queue/Menu/Prompt/Transfer destinations.
+- Edit Intro, DTMF options, and the special final `optTimeout` option, including multilingual prompts and enabled states.
+- Configure Queue/Menu/Prompt/Transfer/Timeout destination types. Queue and menu IDs are selected from friendly-name dropdowns; skill names use a dropdown.
+- Lookup values are loaded from `menu-lookups.json`. Values already present in an imported configuration remain selectable even when they are missing from the lookup file.
 - Preview and copy the complete JSON configuration.
 - Download the edited configuration as `menu-config.json`.
 

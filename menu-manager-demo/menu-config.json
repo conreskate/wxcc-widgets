@@ -122,6 +122,35 @@
             "description": "Operator transfer"
           }
         }
+      },
+      "optTimeout": {
+        "enabled": false,
+        "prompt": {
+          "en-US": "",
+          "es-US": "",
+          "ko-KR": ""
+        },
+        "destination_type": "timeout",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skillLevel": 1,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
       }
     },
     "pOpen_ClaimsMenu": {
@@ -188,6 +217,35 @@
             "description": ""
           }
         }
+      },
+      "optTimeout": {
+        "enabled": false,
+        "prompt": {
+          "en-US": "",
+          "es-US": "",
+          "ko-KR": ""
+        },
+        "destination_type": "timeout",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skillLevel": 1,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
       }
     },
     "pOpen_AfterHours": {
@@ -219,6 +277,35 @@
           "prompt": {
             "prompt": "pPrompt_VoicemailInstructions",
             "description": "Voicemail instructions"
+          },
+          "transfer": {
+            "transferDN": "",
+            "description": ""
+          }
+        }
+      },
+      "optTimeout": {
+        "enabled": false,
+        "prompt": {
+          "en-US": "",
+          "es-US": "",
+          "ko-KR": ""
+        },
+        "destination_type": "timeout",
+        "destination_details": {
+          "queue": {
+            "queueId": "",
+            "skillName": "",
+            "skillLevel": 1,
+            "description": ""
+          },
+          "menu": {
+            "menuId": "",
+            "description": ""
+          },
+          "prompt": {
+            "prompt": "",
+            "description": ""
           },
           "transfer": {
             "transferDN": "",
