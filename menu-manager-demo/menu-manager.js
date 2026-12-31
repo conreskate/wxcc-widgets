@@ -10,6 +10,8 @@
   let selectedKey = "intro";
   let draft = null;
   let previewOpen = false;
+  let sourceDescription = "Repository JSON";
+  let isModified = false;
 
   const clone = value => JSON.parse(JSON.stringify(value));
   const optionKeys = menu => Object.keys(menu || {}).filter(k => k !== "intro" && /^opt(?:[1-9]|0|\*|#)$/.test(k))
@@ -30,14 +32,15 @@
       if (!response.ok) throw new Error("Could not load menu-config.json");
       originalConfig = await response.json();
       config = clone(originalConfig);
-      $("sourceStatus").textContent = "Loaded from repository JSON";
+      sourceDescription = "Repository JSON";
     } catch (err) {
       originalConfig = fallbackConfig();
       config = clone(originalConfig);
-      $("sourceStatus").textContent = "Using built-in sample · JSON fetch unavailable";
+      sourceDescription = "Built-in sample (repository fetch unavailable)";
     }
     selectedMenu = Object.keys(menuMap())[0];
     renderAll();
+    updateConfigHeader("Loaded");
   }
 
   function fallbackConfig() {
@@ -60,6 +63,60 @@
       : type === "menu" ? {menuId:"",description:""}
       : type === "prompt" ? {prompt:"",description:""}
       : {transferDN:"",description:""};
+  }
+
+  function configStats(value = config) {
+    const menus = value?.menu_prompts || value || {};
+    const menuIds = Object.keys(menus).filter(id => menus[id] && typeof menus[id] === "object" && !Array.isArray(menus[id]));
+    const options = menuIds.reduce((sum, id) => sum + optionKeys(menus[id]).length, 0);
+    return {menus:menuIds.length, options};
+  }
+
+  function updateConfigHeader(state = isModified ? "Modified" : "Loaded") {
+    const stats = configStats();
+    const stateEl = $("configState");
+    stateEl.textContent = state;
+    stateEl.className = "config-state" + (state === "Modified" ? " modified" : state === "Invalid" ? " invalid" : state === "Loading…" ? " loading" : "");
+    $("configSource").textContent = `Source: ${sourceDescription}`;
+    $("configCounts").textContent = `${stats.menus} ${stats.menus === 1 ? "menu" : "menus"} · ${stats.options} ${stats.options === 1 ? "option" : "options"}`;
+  }
+
+  function markModified() {
+    isModified = true;
+    updateConfigHeader("Modified");
+  }
+
+  function validateConfig(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("The JSON root must be an object.");
+    const menus = value.menu_prompts || value;
+    if (!menus || typeof menus !== "object" || Array.isArray(menus) || !Object.keys(menus).length) throw new Error('Expected a non-empty "menu_prompts" object (or menu objects at the root).');
+    const ids = Object.keys(menus).filter(id => menus[id] && typeof menus[id] === "object" && !Array.isArray(menus[id]));
+    if (!ids.length) throw new Error("No menu objects were found.");
+    for (const id of ids) {
+      const menu = menus[id];
+      for (const key of optionKeys(menu)) {
+        const option = menu[key];
+        if (!option || typeof option !== "object" || Array.isArray(option)) throw new Error(`${id}.${key} must be an object.`);
+        if (option.destination_type && !DESTINATIONS.includes(option.destination_type)) throw new Error(`${id}.${key} has an unsupported destination_type: ${option.destination_type}`);
+      }
+    }
+    return value;
+  }
+
+  function applyImportedConfig(value, source) {
+    validateConfig(value);
+    config = clone(value);
+    sourceDescription = source;
+    isModified = false;
+    selectedMenu = Object.keys(menuMap())[0];
+    selectedKey = "intro";
+    renderAll();
+    updateConfigHeader("Loaded");
+  }
+
+  function showImportError(message) {
+    $("importError").textContent = message;
+    updateConfigHeader("Invalid");
   }
 
   function renderAll() {
@@ -107,6 +164,7 @@
     LANGUAGES.forEach(lang => $(`lang-${lang}`).addEventListener("input", e => {
       if (isIntro()) draft[lang] = e.target.value;
       else draft.prompt[lang] = e.target.value;
+      markModified();
     }));
     $("destinationType").value = draft.destination_type || "queue";
     renderDestinationFields();
@@ -136,6 +194,7 @@
       const key = input.id.replace("dest-","");
       const value = key === "skill_level" ? Number(input.value) : input.value;
       draft.destination_details[type][key] = value;
+      markModified();
     }));
   }
 
@@ -166,6 +225,7 @@
   function commitDraft() {
     currentMenu()[selectedKey] = clone(draft);
     renderNav(); renderOverview(); renderJson();
+    markModified();
     $("editStatus").textContent = "Changes saved to the in-browser configuration.";
   }
 
@@ -174,6 +234,7 @@
   });
   $("enabledToggle").addEventListener("change", e => {
     draft.enabled = e.target.checked;
+    markModified();
     $("enabledLabel").textContent = draft.enabled ? "Enabled" : "Disabled";
   });
   $("destinationType").addEventListener("change", e => {
@@ -183,6 +244,7 @@
       const key = input.id.replace("dest-","");
       draft.destination_details[oldType][key] = key === "skill_level" ? Number(input.value) : input.value;
     });
+    markModified();
     const next = e.target.value;
     draft.destination_type = next;
     draft.destination_details[next] ||= blankDestination(next);
@@ -203,8 +265,32 @@
     URL.revokeObjectURL(url);
   });
   $("resetBtn").addEventListener("click", () => {
-    if (!confirm("Reset all changes and reload the repository sample configuration?")) return;
-    config = clone(originalConfig); selectedMenu = Object.keys(menuMap())[0]; selectedKey="intro"; renderAll();
+    if (!confirm("Discard the current working configuration and reload the repository default?")) return;
+    config = clone(originalConfig); sourceDescription = "Repository JSON"; isModified = false;
+    selectedMenu = Object.keys(menuMap())[0]; selectedKey="intro"; renderAll(); updateConfigHeader("Loaded");
+  });
+  $("loadBtn").addEventListener("click", () => $("uploadInput").click());
+  $("uploadInput").addEventListener("change", async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      applyImportedConfig(parsed, `Uploaded: ${file.name}`);
+    } catch (err) {
+      updateConfigHeader("Invalid");
+      alert(`Could not load JSON: ${err.message}`);
+    } finally { e.target.value = ""; }
+  });
+  $("pasteBtn").addEventListener("click", () => {
+    $("pasteJson").value = ""; $("importError").textContent = "";
+    $("pasteDialog").showModal();
+  });
+  $("applyPasteBtn").addEventListener("click", () => {
+    try {
+      const parsed = JSON.parse($("pasteJson").value);
+      applyImportedConfig(parsed, "Pasted JSON");
+      $("pasteDialog").close();
+    } catch (err) { showImportError(err.message); }
   });
   loadInitial();
 })();

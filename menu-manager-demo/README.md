@@ -1,28 +1,31 @@
-# Menu Manager Demo
+# Webex Contact Center Menu Manager Demo
 
-A static, browser-only demo for editing Webex Contact Center menu JSON.
+A standalone GitHub Pages demo for editing multilingual Webex Contact Center menu prompts and their destinations.
 
 ## Files
+
 - `index.html` — page structure
-- `styles.css` — interface styling
-- `menu-manager.js` — editing, preview, and download behavior
-- `menu-config.json` — sample repository configuration loaded by the page
+- `styles.css` — styling
+- `menu-manager.js` — menu editing, import, validation, overview, and JSON export logic
+- `menu-config.json` — repository default/sample configuration
 
-## Run locally
-Because the page loads `menu-config.json` with `fetch()`, serve this folder over HTTP rather than opening `index.html` directly. For example:
+## Features
 
-```bash
-python -m http.server 8000
-```
-
-Then visit `http://localhost:8000`.
+- Loads `menu-config.json` from the repository on startup.
+- Automatically renders the **At a Glance** overview as soon as the configuration loads.
+- Import a JSON file from your computer or paste JSON directly into the demo.
+- Accepts either a full configuration with a `menu_prompts` root or a `menu_prompts` object by itself.
+- Validates JSON structure and destination types before replacing the current working configuration.
+- Edit Intro and DTMF options, multilingual prompts, enabled states, and Queue/Menu/Prompt/Transfer destinations.
+- Preview and copy the complete JSON configuration.
+- Download the edited configuration as `menu-config.json`.
 
 ## Publish with GitHub Pages
-Copy this folder into your repository, commit and push it, then enable GitHub Pages for the repository if it is not already enabled. The page will be available at:
 
-`https://conreskate.github.io/wxcc-widgets/menu-manager-demo/`
+1. Add the `menu-manager-demo` folder to the root of your `wxcc-widgets` repository.
+2. Commit and push the files to the branch/folder configured for GitHub Pages.
+3. Open `https://conreskate.github.io/wxcc-widgets/menu-manager-demo/` after the Pages deployment succeeds.
 
-## Saving changes
-The page never writes to GitHub. Edits are held in browser memory. Click **Save changes** to apply edits to the in-browser configuration, then **Download JSON** to download the complete updated configuration as `menu-config.json`. Replace the repository's sample file manually if you want the new configuration to become the next demo's starting point.
+## Important behavior
 
-The sample IDs and menu content are illustrative.
+All edits and imported configurations stay in the browser. The demo does **not** write to GitHub or call Webex APIs. **Load default** discards the current working copy and reloads the repository's `menu-config.json`. Use **Download JSON** to save a modified configuration to your computer.
