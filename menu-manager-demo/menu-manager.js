@@ -12,6 +12,7 @@
   let previewOpen = false;
   let sourceDescription = "Repository JSON";
   let isModified = false;
+  let hideDisabledOptions = false;
 
   const clone = value => JSON.parse(JSON.stringify(value));
   const optionKeys = menu => Object.keys(menu || {}).filter(k => k !== "intro" && /^opt(?:[1-9]|0|\*|#)$/.test(k))
@@ -161,8 +162,13 @@
     $("menuSelect").value = selectedMenu;
   }
 
+  function visibleOptionKeys(menu = currentMenu()) {
+    const keys = optionKeys(menu);
+    return hideDisabledOptions ? keys.filter(key => !!menu[key]?.enabled) : keys;
+  }
+
   function renderNav() {
-    const keys = ["intro", ...optionKeys(currentMenu())];
+    const keys = ["intro", ...visibleOptionKeys()];
     $("optionCount").textContent = `${keys.length} items`;
     $("optionNav").innerHTML = keys.map(key => {
       const item = currentMenu()[key];
@@ -194,8 +200,12 @@
       else draft.prompt[lang] = e.target.value;
       markModified();
     }));
-    $("destinationType").value = draft.destination_type || "queue";
-    renderDestinationFields();
+    if (isIntro()) {
+      $("destinationFields").innerHTML = "";
+    } else {
+      $("destinationType").value = draft.destination_type || "queue";
+      renderDestinationFields();
+    }
     $("editStatus").textContent = "Edits are local until you download the JSON.";
   }
 
@@ -229,8 +239,11 @@
 
   function renderOverview() {
     const menu = currentMenu();
-    const keys = optionKeys(menu);
-    $("overviewMeta").textContent = `${keys.length} options · ${keys.filter(k=>menu[k].enabled).length} enabled`;
+    const allKeys = optionKeys(menu);
+    const keys = visibleOptionKeys(menu);
+    $("overviewMeta").textContent = hideDisabledOptions
+      ? `${keys.length} enabled options shown`
+      : `${allKeys.length} options · ${allKeys.filter(k=>menu[k].enabled).length} enabled`;
     $("overviewBody").innerHTML = keys.map(key => {
       const o = menu[key], type = o.destination_type || "queue", d = destination(o);
       const lines = type === "queue"
@@ -260,6 +273,16 @@
 
   $("menuSelect").addEventListener("change", e => {
     selectedMenu = e.target.value; selectedKey = "intro"; renderAll();
+  });
+  $("hideDisabledToggle").addEventListener("change", e => {
+    hideDisabledOptions = e.target.checked;
+    if (hideDisabledOptions && !isIntro() && !currentMenu()[selectedKey]?.enabled) {
+      selectedKey = "intro";
+      makeDraft();
+      renderEditor();
+    }
+    renderNav();
+    renderOverview();
   });
   $("enabledToggle").addEventListener("change", e => {
     draft.enabled = e.target.checked;

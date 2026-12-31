@@ -21,7 +21,10 @@
   <main class="page">
     <section class="intro-row">
       <div><div class="eyebrow">CONFIGURATION WORKSPACE</div><h1>Menu configuration</h1><p class="subhead">Edit multilingual menu prompts and route each option to its destination.</p></div>
-      <div class="menu-picker"><label for="menuSelect">MENU</label><select id="menuSelect"></select></div>
+      <div class="menu-controls">
+        <label class="filter-toggle" for="hideDisabledToggle"><input id="hideDisabledToggle" type="checkbox"><span class="filter-switch"></span><span>Hide disabled options</span></label>
+        <div class="menu-picker"><label for="menuSelect">MENU</label><select id="menuSelect"></select></div>
+      </div>
     </section>
 
     <section class="config-strip panel" aria-live="polite">

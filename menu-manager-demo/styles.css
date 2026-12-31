@@ -19,3 +19,15 @@ select,input,textarea{font:inherit;color:#263447;background:#fff;border:1px soli
 .config-strip-meta{display:flex;align-items:center;gap:8px;color:#8290a2;font-size:10px}.meta-separator{color:#c0c8d2}
 .paste-dialog{width:min(680px,calc(100vw - 30px));border:1px solid #dce3eb;border-radius:12px;padding:0;box-shadow:0 20px 70px #1d2a3d33}.paste-dialog::backdrop{background:#17233466}.paste-dialog-inner{padding:22px}.dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}.dialog-heading .eyebrow{margin-bottom:5px}.dialog-heading h2{font-size:19px}.dialog-close{border:0;background:transparent;font-size:24px;color:#8290a2;cursor:pointer}.paste-dialog textarea{margin-top:14px;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;min-height:220px}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}.import-error{color:#b33a3a;font-size:11px;margin-top:8px;min-height:14px}
 @media(max-width:650px){.config-strip{align-items:flex-start;flex-direction:column;gap:7px}.config-strip-meta{flex-wrap:wrap}.top-actions{flex-wrap:wrap}.paste-dialog-inner{padding:16px}}
+
+/* Menu picker and disabled-option filter */
+.menu-controls{display:flex;align-items:end;justify-content:flex-end;gap:20px}
+.menu-picker{width:280px}
+.filter-toggle{display:flex;align-items:center;gap:8px;padding:0 0 10px;color:#637186;font-size:10px;font-weight:600;white-space:nowrap;cursor:pointer;user-select:none}
+.filter-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.filter-switch{width:30px;height:17px;border-radius:20px;background:#c8d0da;position:relative;transition:.15s;flex:none}
+.filter-switch:after{content:"";position:absolute;width:11px;height:11px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002;transition:.15s}
+.filter-toggle input:checked+.filter-switch{background:#159b67}
+.filter-toggle input:checked+.filter-switch:after{transform:translateX(13px)}
+.filter-toggle input:focus-visible+.filter-switch{outline:3px solid #1686d433;outline-offset:2px}
+@media(max-width:650px){.menu-controls{align-items:stretch;flex-direction:column-reverse;gap:9px}.menu-picker{width:100%}.filter-toggle{padding:0}}
