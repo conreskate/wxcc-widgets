@@ -19,7 +19,7 @@
           "queue": {
             "queueId": "3497418945168-532fefn4i5-39482",
             "skillName": "Benefits",
-            "skill_level": 7,
+            "skillLevel": 7,
             "description": "Benefits and HR"
           },
           "menu": {
@@ -48,7 +48,7 @@
           "queue": {
             "queueId": "",
             "skillName": "",
-            "skill_level": 5,
+            "skillLevel": 5,
             "description": ""
           },
           "menu": {
@@ -77,7 +77,7 @@
           "queue": {
             "queueId": "",
             "skillName": "",
-            "skill_level": 5,
+            "skillLevel": 5,
             "description": ""
           },
           "menu": {
@@ -106,7 +106,7 @@
           "queue": {
             "queueId": "",
             "skillName": "",
-            "skill_level": 5,
+            "skillLevel": 5,
             "description": ""
           },
           "menu": {
@@ -143,7 +143,7 @@
           "queue": {
             "queueId": "3497418945168-CLAIMS-01",
             "skillName": "Claims",
-            "skill_level": 6,
+            "skillLevel": 6,
             "description": "New claims"
           },
           "menu": {
@@ -172,7 +172,7 @@
           "queue": {
             "queueId": "3497418945168-CLAIMS-02",
             "skillName": "ClaimsStatus",
-            "skill_level": 5,
+            "skillLevel": 5,
             "description": "Claim status"
           },
           "menu": {
@@ -209,7 +209,7 @@
           "queue": {
             "queueId": "",
             "skillName": "",
-            "skill_level": 5,
+            "skillLevel": 5,
             "description": ""
           },
           "menu": {

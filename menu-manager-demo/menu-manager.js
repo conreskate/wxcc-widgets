@@ -25,6 +25,12 @@
   const isIntro = () => selectedKey === "intro";
   const optionLabel = key => key === "intro" ? "Intro" : key.replace("opt", "Option ");
   const destination = option => option?.destination_details?.[option.destination_type] || {};
+  // Accept real JSON booleans as well as string values from imported configurations.
+  const isEnabled = item => {
+    const value = item?.enabled;
+    if (typeof value === "string") return value.trim().toLowerCase() === "true";
+    return value === true || value === 1;
+  };
   const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   async function loadInitial() {
@@ -45,7 +51,7 @@
   }
 
   function fallbackConfig() {
-    return {menu_prompts:{pOpen_MainMenu:{intro:{enabled:true,"en-US":"Welcome to the demo.","es-US":"Bienvenido a la demostración.","ko-KR":"데모에 오신 것을 환영합니다."},opt1:{enabled:true,prompt:{"en-US":"For Benefits, press 1.","es-US":"Para beneficios, oprima 1.","ko-KR":"복리후생은 1번을 누르십시오."},destination_type:"queue",destination_details:{queue:{queueId:"",skillName:"Benefits",skill_level:5,description:"Benefits"},menu:{menuId:"",description:""},prompt:{prompt:"",description:""},transfer:{transferDN:"",description:""}}}}}};
+    return {menu_prompts:{pOpen_MainMenu:{intro:{enabled:true,"en-US":"Welcome to the demo.","es-US":"Bienvenido a la demostración.","ko-KR":"데모에 오신 것을 환영합니다."},opt1:{enabled:true,prompt:{"en-US":"For Benefits, press 1.","es-US":"Para beneficios, oprima 1.","ko-KR":"복리후생은 1번을 누르십시오."},destination_type:"queue",destination_details:{queue:{queueId:"",skillName:"Benefits",skillLevel:5,description:"Benefits"},menu:{menuId:"",description:""},prompt:{prompt:"",description:""},transfer:{transferDN:"",description:""}}}}}};
   }
 
   function ensureDestinationDetails(option) {
@@ -88,7 +94,7 @@
   }
 
   function blankDestination(type) {
-    return type === "queue" ? {queueId:"",skillName:"",skill_level:5,description:""}
+    return type === "queue" ? {queueId:"",skillName:"",skillLevel:5,description:""}
       : type === "menu" ? {menuId:"",description:""}
       : type === "prompt" ? {prompt:"",description:""}
       : {transferDN:"",description:""};
@@ -164,7 +170,7 @@
 
   function visibleOptionKeys(menu = currentMenu()) {
     const keys = optionKeys(menu);
-    return hideDisabledOptions ? keys.filter(key => !!menu[key]?.enabled) : keys;
+    return hideDisabledOptions ? keys.filter(key => isEnabled(menu[key])) : keys;
   }
 
   function renderNav() {
@@ -172,7 +178,7 @@
     $("optionCount").textContent = `${keys.length} items`;
     $("optionNav").innerHTML = keys.map(key => {
       const item = currentMenu()[key];
-      const enabled = key === "intro" ? !!item.enabled : !!item.enabled;
+      const enabled = isEnabled(item);
       const prompt = key === "intro" ? item["en-US"] : item.prompt?.["en-US"];
       return `<button class="nav-item ${key===selectedKey?"active":""}" data-key="${key}">
         <span class="nav-icon">${key==="intro"?"✦":key.replace("opt","")}</span>
@@ -188,7 +194,7 @@
   function renderEditor() {
     $("itemEyebrow").textContent = isIntro() ? "MENU INTRODUCTION" : "DTMF OPTION";
     $("itemTitle").textContent = optionLabel(selectedKey);
-    $("enabledToggle").checked = !!draft.enabled;
+    $("enabledToggle").checked = isEnabled(draft);
     $("enabledLabel").textContent = draft.enabled ? "Enabled" : "Disabled";
     $("destinationSection").hidden = isIntro();
     $("languageFields").innerHTML = LANGUAGES.map(lang => {
@@ -220,7 +226,7 @@
     let markup = "";
     if (type === "queue") {
       markup = field("Queue ID","queueId",d.queueId) + field("Description","description",d.description)
-        + field("Skill name","skillName",d.skillName) + `<div class="field"><label for="dest-skill_level">Skill level</label><select id="dest-skill_level">${Array.from({length:11},(_,i)=>`<option value="${i}" ${Number(d.skill_level)===i?"selected":""}>${i}</option>`).join("")}</select></div>`;
+        + field("Skill name","skillName",d.skillName) + `<div class="field"><label for="dest-skillLevel">Skill level</label><select id="dest-skillLevel">${Array.from({length:11},(_,i)=>`<option value="${i}" ${Number(d.skillLevel)===i?"selected":""}>${i}</option>`).join("")}</select></div>`;
     } else if (type === "menu") {
       markup = field("Menu ID","menuId",d.menuId) + field("Description","description",d.description);
     } else if (type === "prompt") {
@@ -231,7 +237,7 @@
     $("destinationFields").innerHTML = markup;
     $("destinationFields").querySelectorAll("input,select").forEach(input => input.addEventListener("input", () => {
       const key = input.id.replace("dest-","");
-      const value = key === "skill_level" ? Number(input.value) : input.value;
+      const value = key === "skillLevel" ? Number(input.value) : input.value;
       draft.destination_details[type][key] = value;
       markModified();
     }));
@@ -247,14 +253,17 @@
     $("overviewBody").innerHTML = keys.map(key => {
       const o = menu[key], type = o.destination_type || "queue", d = destination(o);
       const lines = type === "queue"
-        ? [["Description",d.description],["Queue",d.queueId],["Skill",d.skillName ? `${d.skillName} (${d.skill_level ?? 5})` : ""]]
+        ? [["Description",d.description],["Queue",d.queueId],["Skill",d.skillName ? `${d.skillName} (${d.skillLevel ?? 5})` : ""]]
         : type === "menu" ? [["Description",d.description],["Menu ID",d.menuId]]
         : type === "prompt" ? [["Description",d.description],["Prompt",d.prompt]]
         : [["Description",d.description],["Transfer DN",d.transferDN]];
-      return `<tr><td><span class="status-cell"><i class="status-dot ${o.enabled?"on":"off"}"></i>${o.enabled?"Enabled":"Disabled"}</span></td>
+      const enabled = isEnabled(o);
+      return `<tr><td><span class="status-cell"><i class="status-dot ${enabled?"on":"off"}"></i>${enabled?"Enabled":"Disabled"}</span></td>
         <td><strong>${optionLabel(key)}</strong></td><td class="prompt-cell">${escapeHtml(o.prompt?.["en-US"] || "—")}</td>
         <td><span class="destination-pill ${type}">${type[0].toUpperCase()+type.slice(1)}</span></td>
-        <td class="details-cell">${lines.filter(x=>x[1] !== undefined && x[1] !== "").map(x=>`<div><span>${x[0]}:</span> ${escapeHtml(x[1])}</div>`).join("") || "—"}</td></tr>`;
+        <td class="details-cell">${lines.filter(x=>x[1] !== undefined && x[1] !== "").map(x=>x[0] === "Prompt"
+          ? `<div class="detail-prompt" title="${escapeHtml(x[1])}"><span>Prompt:</span> ${escapeHtml(x[1])}</div>`
+          : `<div><span>${x[0]}:</span> ${escapeHtml(x[1])}</div>`).join("") || "—"}</td></tr>`;
     }).join("") || `<tr><td colspan="5" class="empty">No options configured in this menu.</td></tr>`;
   }
 
@@ -276,7 +285,7 @@
   });
   $("hideDisabledToggle").addEventListener("change", e => {
     hideDisabledOptions = e.target.checked;
-    if (hideDisabledOptions && !isIntro() && !currentMenu()[selectedKey]?.enabled) {
+    if (hideDisabledOptions && !isIntro() && !isEnabled(currentMenu()[selectedKey])) {
       selectedKey = "intro";
       makeDraft();
       renderEditor();
@@ -294,7 +303,7 @@
     const oldFields = $("destinationFields").querySelectorAll("input,select");
     oldFields.forEach(input => {
       const key = input.id.replace("dest-","");
-      draft.destination_details[oldType][key] = key === "skill_level" ? Number(input.value) : input.value;
+      draft.destination_details[oldType][key] = key === "skillLevel" ? Number(input.value) : input.value;
     });
     markModified();
     const next = e.target.value;
@@ -310,11 +319,16 @@
     catch { $("copyBtn").textContent="Copy unavailable"; }
   });
   $("downloadBtn").addEventListener("click", () => {
+    const requestedName = window.prompt("Enter a file name for your menu configuration:", "menu-config.json");
+    if (requestedName === null) return;
+    let fileName = requestedName.trim().replace(/[\\/:*?\"<>|]/g, "-");
+    if (!fileName) fileName = "menu-config.json";
+    if (!/\.json$/i.test(fileName)) fileName += ".json";
     commitDraft();
     const blob = new Blob([JSON.stringify(config,null,2)+"\n"], {type:"application/json"});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href=url; a.download="menu-config.json"; a.click();
-    URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href=url; a.download=fileName; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   $("resetBtn").addEventListener("click", () => {
     if (!confirm("Discard the current working configuration and reload the repository default?")) return;
