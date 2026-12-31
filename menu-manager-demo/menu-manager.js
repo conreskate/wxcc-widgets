@@ -47,14 +47,42 @@
     return {menu_prompts:{pOpen_MainMenu:{intro:{enabled:true,"en-US":"Welcome to the demo.","es-US":"Bienvenido a la demostración.","ko-KR":"데모에 오신 것을 환영합니다."},opt1:{enabled:true,prompt:{"en-US":"For Benefits, press 1.","es-US":"Para beneficios, oprima 1.","ko-KR":"복리후생은 1번을 누르십시오."},destination_type:"queue",destination_details:{queue:{queueId:"",skillName:"Benefits",skill_level:5,description:"Benefits"},menu:{menuId:"",description:""},prompt:{prompt:"",description:""},transfer:{transferDN:"",description:""}}}}}};
   }
 
+  function ensureDestinationDetails(option) {
+    if (!option || typeof option !== "object") return option;
+    option.destination_type = DESTINATIONS.includes(option.destination_type) ? option.destination_type : "queue";
+    if (!option.destination_details || typeof option.destination_details !== "object" || Array.isArray(option.destination_details)) {
+      option.destination_details = {};
+    }
+    for (const type of DESTINATIONS) {
+      const existing = option.destination_details[type];
+      option.destination_details[type] = existing && typeof existing === "object" && !Array.isArray(existing)
+        ? { ...blankDestination(type), ...existing }
+        : blankDestination(type);
+    }
+    return option;
+  }
+
+  function normalizeConfig(value) {
+    const normalized = clone(value);
+    const menus = normalized.menu_prompts || normalized;
+    for (const menu of Object.values(menus)) {
+      if (!menu || typeof menu !== "object" || Array.isArray(menu)) continue;
+      for (const key of optionKeys(menu)) {
+        const option = menu[key];
+        if (!option || typeof option !== "object" || Array.isArray(option)) continue;
+        option.prompt = option.prompt && typeof option.prompt === "object" ? option.prompt : {};
+        ensureDestinationDetails(option);
+      }
+    }
+    return normalized;
+  }
+
   function makeDraft() {
     const item = currentMenu()[selectedKey];
     draft = clone(item);
     if (!isIntro()) {
       draft.prompt ||= {};
-      draft.destination_details ||= {};
-      for (const type of DESTINATIONS) draft.destination_details[type] ||= blankDestination(type);
-      draft.destination_type ||= "queue";
+      ensureDestinationDetails(draft);
     }
   }
 
@@ -105,7 +133,7 @@
 
   function applyImportedConfig(value, source) {
     validateConfig(value);
-    config = clone(value);
+    config = normalizeConfig(value);
     sourceDescription = source;
     isModified = false;
     selectedMenu = Object.keys(menuMap())[0];
@@ -176,6 +204,7 @@
   }
 
   function renderDestinationFields() {
+    ensureDestinationDetails(draft);
     const type = draft.destination_type || "queue";
     const d = draft.destination_details[type] || blankDestination(type);
     let markup = "";
@@ -247,7 +276,7 @@
     markModified();
     const next = e.target.value;
     draft.destination_type = next;
-    draft.destination_details[next] ||= blankDestination(next);
+    ensureDestinationDetails(draft);
     renderDestinationFields();
   });
   $("saveBtn").addEventListener("click", commitDraft);
